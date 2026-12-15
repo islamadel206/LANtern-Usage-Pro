@@ -1,4 +1,4 @@
-name: LANtern Actions diagnostic
+name: LANtern source archive inspection
 
 on:
   push:
@@ -11,27 +11,59 @@ permissions:
   contents: read
 
 jobs:
-  verify-runner:
+  inspect:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Confirm Windows runner and source archive
+      - name: Extract and inspect source archive
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Write-Host "Runner OS: $env:RUNNER_OS"
-          dotnet --info
           $archive = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Control-with-usage-quotas-source-v2.zip'
-          if (-not (Test-Path -LiteralPath $archive)) { throw 'Uploaded source archive not found.' }
-          $temp = Join-Path $env:RUNNER_TEMP 'lantern-diagnostic'
+          $temp = Join-Path $env:RUNNER_TEMP 'lantern-source-inspection'
+          if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
           Expand-Archive -LiteralPath $archive -DestinationPath $temp -Force
-          $files = @(Get-ChildItem -LiteralPath $temp -Recurse -File)
-          Write-Host "Extracted file count: $($files.Count)"
-          $files | Select-Object -First 80 -ExpandProperty FullName | ForEach-Object { Write-Host $_ }
-          $ledger = @($files | Where-Object { $_.Name -eq 'DeviceUsageLedger.cs' })
-          Write-Host "DeviceUsageLedger.cs count: $($ledger.Count)"
-          if ($ledger.Count -ne 1) { throw "Expected one DeviceUsageLedger.cs, found $($ledger.Count)." }
-          $ledger[0].FullName
+
+          $all = @(Get-ChildItem -LiteralPath $temp -Recurse -File)
+          $cs = @($all | Where-Object { $_.Extension -eq '.cs' })
+          $lines = [System.Collections.Generic.List[string]]::new()
+          $lines.Add("Total files: $($all.Count)")
+          $lines.Add("C# files: $($cs.Count)")
+          $lines.Add('')
+          $lines.Add('ALL C# FILES:')
+          foreach ($file in $cs) {
+            $relative = $file.FullName.Substring($temp.Length).TrimStart('\','/')
+            $lines.Add($relative)
+          }
+          $lines.Add('')
+          $lines.Add('USAGE / QUOTA CODE SEARCH:')
+          $hits = @($cs | Select-String -Pattern 'Quota|quota|Usage|usage|RecordForwarded|MeteredByteCount|UsageLedger' -Context 2,2)
+          foreach ($hit in $hits) {
+            $relative = $hit.Path.Substring($temp.Length).TrimStart('\','/')
+            $lines.Add("$relative : line $($hit.LineNumber)")
+            foreach ($ctx in $hit.Context.PreContext) { $lines.Add("  $ctx") }
+            $lines.Add("  $($hit.Line)")
+            foreach ($ctx in $hit.Context.PostContext) { $lines.Add("  $ctx") }
+            $lines.Add('')
+          }
+
+          $report = Join-Path $env:GITHUB_WORKSPACE 'source-inspection.txt'
+          Set-Content -LiteralPath $report -Value $lines -Encoding utf8
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'source-inspection.zip'
+          if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+          Compress-Archive -Path (Join-Path $temp '*') -DestinationPath $zip -CompressionLevel Optimal
+          Write-Host "Source files: $($all.Count); C# files: $($cs.Count); quota/usage matches: $($hits.Count)"
+          Get-Content -LiteralPath $report | Select-Object -First 260 | ForEach-Object { Write-Host $_ }
+
+      - name: Upload source inspection bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: LANtern-source-inspection
+          path: |
+            source-inspection.txt
+            source-inspection.zip
+          if-no-files-found: error
+          retention-days: 14
