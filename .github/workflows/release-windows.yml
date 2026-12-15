@@ -134,6 +134,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: islamadel206/LANtern-Usage-Pro
           RELEASE_VERSION: ${{ needs.build.outputs.version }}
         run: |
           $tag = "v$env:RELEASE_VERSION"
