@@ -10,7 +10,16 @@ public sealed record AdapterProfile(
     IPAddress LocalAddress,
     int PrefixLength,
     IPAddress GatewayAddress,
-    PhysicalAddress LocalMac)
+    PhysicalAddress LocalMac,
+    string? NetworkSsid = null,
+    string? Bssid = null)
 {
-    public string Summary => $"{LocalAddress}/{PrefixLength}  •  Gateway {GatewayAddress}";
+    /// <summary>The real connected Wi-Fi network name, not the generic Windows adapter label.</summary>
+    public string DisplayName =>
+        string.IsNullOrWhiteSpace(NetworkSsid) ? Description : NetworkSsid;
+
+    /// <summary>Hardware adapter, local route and access-point identity.</summary>
+    public string Summary =>
+        $"{Description}  •  {LocalAddress}/{PrefixLength}  •  Gateway {GatewayAddress}" +
+        (string.IsNullOrWhiteSpace(Bssid) ? string.Empty : $"  •  BSSID {Bssid}");
 }
