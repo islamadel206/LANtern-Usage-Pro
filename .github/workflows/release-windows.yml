@@ -11,7 +11,12 @@ on:
       - 'installer/**'
       - 'scripts/**'
       - 'Install-LANtern.ps1'
+      - 'README.md'
   workflow_dispatch: {}
+
+concurrency:
+  group: lantern-release-build
+  cancel-in-progress: true
 
 permissions:
   contents: read
