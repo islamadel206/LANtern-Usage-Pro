@@ -37,10 +37,12 @@ jobs:
           $wixProject = Get-Content 'installer/LanternControl.wixproj' -Raw
           $publish = Get-Content 'scripts/publish.ps1' -Raw
           $a = [regex]::Match($app, '<Version>([^<]+)</Version>').Groups[1].Value
-          $b = [regex]::Match($wix, '<Package[^>]+Version="([^"]+)"').Groups[1].Value
+          $b = [regex]::Match($wix, '<Package[^>]+\sVersion="([^"]+)"').Groups[1].Value
           $c = [regex]::Match($wixProject, 'LANtern-Control-Setup-v([0-9.]+)').Groups[1].Value
           $d = [regex]::Match($publish, 'releaseVersion = "([^"]+)"').Groups[1].Value
-          if ($a -ne $b -or $a -ne $c -or $a -ne $d) { throw 'Project versions do not match.' }
+          if ($a -ne $b -or $a -ne $c -or $a -ne $d) {
+            throw "Project versions do not match: app=$a, MSI=$b, WiX output=$c, publish script=$d."
+          }
           "value=$a" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Restore and audit app
