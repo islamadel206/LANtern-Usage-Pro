@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: lantern-windows-build
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -61,7 +61,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet --info
-          dotnet restore $env:LANTERN_SOLUTION -p:NuGetAudit=true -p:NuGetAuditLevel=low "-warnaserror:NU1900;NU1901;NU1902;NU1903;NU1904"
+          dotnet restore $env:LANTERN_SOLUTION -p:NuGetAudit=true -p:NuGetAuditLevel=low -p:NuGetAuditMode=all "-warnaserror:NU1900;NU1901;NU1902;NU1903;NU1904"
           if ($LASTEXITCODE -ne 0) { throw "Restore or security audit failed with exit code $LASTEXITCODE." }
 
           $audit = dotnet list $env:LANTERN_SOLUTION package --vulnerable --include-transitive 2>&1
@@ -89,8 +89,9 @@ jobs:
 
           $executables = @(Get-ChildItem -LiteralPath $publish -File -Filter '*.exe')
           if ($executables.Count -eq 0) { throw 'Published executable was not found.' }
-          if (-not (Get-ChildItem -LiteralPath $publish -File -Filter '*.dll' | Where-Object { $_.Name -match '^Lantern\.App\.dll$' })) {
-            throw 'Published application assembly was not found; refusing to package an incomplete output.'
+          $expectedAssembly = [System.IO.Path]::GetFileNameWithoutExtension($executables[0].Name) + '.dll'
+          if (-not (Test-Path -LiteralPath (Join-Path $publish $expectedAssembly))) {
+            throw "Published application assembly '$expectedAssembly' was not found; refusing to package an incomplete output."
           }
 
           $package = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-win-x64.zip'
