@@ -20,7 +20,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: lantern-windows-build
@@ -120,6 +120,24 @@ jobs:
             if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Publishing output is missing: $artifact" }
           }
 
+          $checksumFile = Join-Path $outputsDirectory 'SHA256SUMS.txt'
+          $checksumLines = foreach ($file in @($portable, $installer)) {
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $([IO.Path]::GetFileName($file))"
+          }
+          Set-Content -LiteralPath $checksumFile -Value $checksumLines -Encoding ascii
+
+          $stagingDirectory = Join-Path $env:RUNNER_TEMP 'LANtern-Usage-Pro-Windows-Release'
+          if (Test-Path -LiteralPath $stagingDirectory) { Remove-Item -LiteralPath $stagingDirectory -Recurse -Force }
+          New-Item -ItemType Directory -Path $stagingDirectory -Force | Out-Null
+          Copy-Item -LiteralPath $releaseDirectory -Destination $stagingDirectory -Recurse
+          Copy-Item -LiteralPath $outputsDirectory -Destination $stagingDirectory -Recurse
+          $fullArchive = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-Windows-Release.zip'
+          if (Test-Path -LiteralPath $fullArchive) { Remove-Item -LiteralPath $fullArchive -Force }
+          Compress-Archive -Path (Join-Path $stagingDirectory '*') -DestinationPath $fullArchive -CompressionLevel Optimal
+          $fullHash = (Get-FileHash -LiteralPath $fullArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Content -LiteralPath $checksumFile -Value "$fullHash  $([IO.Path]::GetFileName($fullArchive))" -Encoding ascii
+
           $releaseBytes = ($releaseFiles | Measure-Object -Property Length -Sum).Sum
           "## Windows Release build" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "- Self-contained Release folder: release/" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
@@ -127,6 +145,7 @@ jobs:
           "- Release folder size: $([Math]::Round($releaseBytes / 1MB, 2)) MB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "- Portable ZIP: outputs/$([IO.Path]::GetFileName($portable))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "- Windows MSI: outputs/$([IO.Path]::GetFileName($installer))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Full bundle: LANtern-Usage-Pro-Windows-Release.zip" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
       - name: Upload complete Windows Release
         if: success()
@@ -137,5 +156,41 @@ jobs:
             release/**
             outputs/LANtern-Control-v*-win-x64.zip
             outputs/LANtern-Control-Setup-v*.msi
+            outputs/SHA256SUMS.txt
+            LANtern-Usage-Pro-Windows-Release.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish permanent Windows downloads on GitHub Releases
+        if: success() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publish-release]'))
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $appProject = Join-Path $env:LANTERN_SOURCE_ROOT 'src/Lantern.App/Lantern.App.csproj'
+          $version = [regex]::Match((Get-Content -LiteralPath $appProject -Raw), '<Version>([^<]+)</Version>').Groups[1].Value
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'Could not read the application version for the release tag.' }
+          $tag = "v$version"
+          $outputsDirectory = Join-Path $env:LANTERN_SOURCE_ROOT 'outputs'
+          $assets = @(
+            (Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-Windows-Release.zip'),
+            (Join-Path $outputsDirectory "LANtern-Control-v$version-win-x64.zip"),
+            (Join-Path $outputsDirectory "LANtern-Control-Setup-v$version.msi"),
+            (Join-Path $outputsDirectory 'SHA256SUMS.txt')
+          )
+          foreach ($asset in $assets) {
+            if (-not (Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Release asset is missing: $asset" }
+          }
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not update assets for release $tag." }
+          }
+          else {
+            gh release create $tag @assets --title "LANtern Control $tag - Windows" --notes "Windows x64 release. Includes the complete Release folder, portable ZIP, MSI installer and SHA256 checksums. Npcap is a separate prerequisite." --latest
+            if ($LASTEXITCODE -ne 0) { throw "Could not create GitHub release $tag." }
+          }
+          gh release view $tag
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release $tag could not be verified." }
