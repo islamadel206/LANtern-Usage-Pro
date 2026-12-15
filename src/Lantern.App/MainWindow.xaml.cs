@@ -30,6 +30,10 @@ public partial class MainWindow : Window
     {
         Timeout = TimeSpan.FromSeconds(5),
     };
+    private static readonly HttpClient UpdateDownloadHttpClient = new()
+    {
+        Timeout = TimeSpan.FromMinutes(15),
+    };
     private readonly DeviceRegistry registry = new();
     private readonly TrafficPolicy policy = new();
     private readonly SettingsStore settingsStore = new();
@@ -325,7 +329,7 @@ public partial class MainWindow : Window
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, available.AssetDownloadUri);
             request.Headers.UserAgent.ParseAdd("LANtern-Usage-Pro");
-            using var response = await UpdateHttpClient.SendAsync(
+            using var response = await UpdateDownloadHttpClient.SendAsync(
                 request,
                 HttpCompletionOption.ResponseHeadersRead);
             response.EnsureSuccessStatusCode();
