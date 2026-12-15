@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+    [switch]$SkipTests
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,9 +13,11 @@ $projectFile = Join-Path $projectRoot "src\Lantern.App\Lantern.App.csproj"
 $solutionFile = Join-Path $projectRoot "LanternControl.slnx"
 $releaseVersion = "0.3.0"
 
-dotnet test $solutionFile -c $Configuration
-if ($LASTEXITCODE -ne 0) {
-    throw "Tests failed."
+if (-not $SkipTests) {
+    dotnet test $solutionFile -c $Configuration
+    if ($LASTEXITCODE -ne 0) {
+        throw "Tests failed."
+    }
 }
 
 & $installerVerification -ProjectPath $installerProject
