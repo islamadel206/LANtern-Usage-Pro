@@ -4,7 +4,7 @@
 
 # LANtern Control — Open-Source SelfishNet Alternative for Windows and Linux
 
-<a href="https://github.com/humane125/LANtern-Control/releases/latest"><img alt="Release v0.1.3" src="https://img.shields.io/badge/release-v0.1.3-C51B3A?style=flat-square"></a>
+<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.3.0" src="https://img.shields.io/badge/release-v0.3.0-C51B3A?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C51B3A?style=flat-square"></a>
 <img alt="C#" src="https://img.shields.io/badge/language-C%23-239120?style=flat-square&amp;logo=csharp">
 <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&amp;logo=dotnet">
@@ -23,8 +23,9 @@ alternative with a modern desktop interface, LANtern Control is built for that
 use case.
 
 > [!IMPORTANT]
-> Windows `v0.1.3` is the stable release. Linux `v0.1.0` is available as a
-> public beta AppImage. **macOS remains a work in progress (WIP).**
+> Windows Usage Pro `v0.3.0` is the current release. It includes a Wi-Fi-only
+> Windows build, real SSID display, per-device usage history and quotas. The
+> Linux AppImage remains a separate upstream beta; **macOS is not supported.**
 
 ## Features
 
@@ -93,11 +94,11 @@ The desktop interface continues to run as the normal user.
 
 ## Installation
 
-Download the latest version from [GitHub Releases](https://github.com/humane125/LANtern-Control/releases/latest).
+Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
 
 ### Windows installer
 
-1. Download `LANtern-Control-Setup-v0.1.3.msi`.
+1. Download `LANtern-Control-Setup-v0.3.0.msi`.
 2. Run the setup program.
 3. Choose the installation folder and whether to create Start Menu or desktop
    shortcuts.
@@ -105,14 +106,14 @@ Download the latest version from [GitHub Releases](https://github.com/humane125/
 
 ### Windows portable version
 
-1. Download `LANtern-Control-v0.1.3-win-x64.zip`.
+1. Download `LANtern-Control-v0.3.0-win-x64.zip`.
 2. Extract the complete archive to a folder where it can remain.
 3. Run `LANtern Control.exe` as Administrator from that folder. Keep the
    extracted files together; no application installation is required.
 
-### Linux AppImage beta
+### Linux AppImage beta (upstream project)
 
-1. Download `LANtern-Control-v0.1.0-x86_64.AppImage`.
+1. Download `LANtern-Control-v0.1.0-x86_64.AppImage` from the [upstream LANtern project](https://github.com/humane125/LANtern-Control/releases/latest).
 2. Make it executable through **Properties > Permissions > Allow executing file
    as program**, or run:
 
