@@ -94,7 +94,20 @@ The desktop interface continues to run as the normal user.
 
 ## Installation
 
-Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
+There are two ways to install the Windows edition:
+
+**Automatic bootstrap from the repository:** download this repository, open PowerShell in its folder, and run:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass -Force
+.\Install-LANtern.ps1
+```
+
+The script requests administrator permission, checks for Npcap, reads the latest published GitHub Release, downloads the MSI and update manifest, verifies the SHA256 checksum, then runs Windows Installer. It refuses untrusted download URLs or checksum mismatches. Npcap remains a separate official prerequisite and is not silently bundled or installed.
+
+**Direct download:** get the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
+
+The published application is self-contained, so a .NET Runtime or SDK installation is not required on the computer that runs it. The SDK and WiX packages are needed only by the build environment.
 
 ### Windows installer
 
