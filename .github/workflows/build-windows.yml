@@ -87,11 +87,20 @@ jobs:
           dotnet publish $env:LANTERN_APP --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugSymbols=false -p:DebugType=None -o $publish
           if ($LASTEXITCODE -ne 0) { throw "Windows x64 publish failed with exit code $LASTEXITCODE." }
 
-          $executables = @(Get-ChildItem -LiteralPath $publish -File -Filter '*.exe')
-          if ($executables.Count -eq 0) { throw 'Published executable was not found.' }
-          $expectedAssembly = [System.IO.Path]::GetFileNameWithoutExtension($executables[0].Name) + '.dll'
-          if (-not (Test-Path -LiteralPath (Join-Path $publish $expectedAssembly))) {
-            throw "Published application assembly '$expectedAssembly' was not found; refusing to package an incomplete output."
+          [xml]$projectXml = Get-Content -LiteralPath $env:LANTERN_APP -Raw
+          $assemblyNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/AssemblyName')
+          if ($null -eq $assemblyNode -or [string]::IsNullOrWhiteSpace($assemblyNode.InnerText)) {
+            throw 'AssemblyName is missing from Lantern.App.csproj; refusing to guess the executable name.'
+          }
+          $assemblyName = $assemblyNode.InnerText.Trim()
+          $appExe = Join-Path $publish ($assemblyName + '.exe')
+          $appDll = Join-Path $publish ($assemblyName + '.dll')
+          if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
+            Get-ChildItem -LiteralPath $publish -File -Filter '*.exe' | Select-Object -ExpandProperty Name | ForEach-Object { Write-Host $_ }
+            throw "Main application executable '$assemblyName.exe' was not found."
+          }
+          if (-not (Test-Path -LiteralPath $appDll -PathType Leaf)) {
+            throw "Main application assembly '$assemblyName.dll' was not found."
           }
 
           $package = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-win-x64.zip'
