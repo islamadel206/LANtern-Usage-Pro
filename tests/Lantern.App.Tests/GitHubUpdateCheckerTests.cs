@@ -183,7 +183,7 @@ public sealed class GitHubUpdateCheckerTests
               ]
             }
             """,
-            $"""
+            $$"""
             {
               "schemaVersion": 1,
               "platforms": {
