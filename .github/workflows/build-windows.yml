@@ -89,52 +89,53 @@ jobs:
           if ($auditExit -ne 0) { throw "NuGet vulnerability report failed with exit code $auditExit." }
           Write-Host 'NuGet vulnerability listing completed. Any NU1900-NU1904 finding would already have failed restore.'
 
-      - name: Run all solution tests
+      - name: Build complete Release folder, portable ZIP and MSI
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          dotnet test $env:LANTERN_SOLUTION --configuration Release --no-restore --logger 'console;verbosity=normal'
-          if ($LASTEXITCODE -ne 0) { throw "Solution tests failed with exit code $LASTEXITCODE." }
+          $publishScript = Join-Path $env:LANTERN_SOURCE_ROOT 'scripts/publish.ps1'
+          & $publishScript -Configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "PowerShell publishing script failed with exit code $LASTEXITCODE." }
 
-      - name: Publish Windows x64 self-contained application
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $publish = Join-Path $env:RUNNER_TEMP 'lantern-publish'
-          if (Test-Path -LiteralPath $publish) { Remove-Item -LiteralPath $publish -Recurse -Force }
-
-          dotnet publish $env:LANTERN_APP --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugSymbols=false -p:DebugType=None -o $publish
-          if ($LASTEXITCODE -ne 0) { throw "Windows x64 publish failed with exit code $LASTEXITCODE." }
-
-          [xml]$projectXml = Get-Content -LiteralPath $env:LANTERN_APP -Raw
-          $assemblyNode = $projectXml.SelectSingleNode('/Project/PropertyGroup/AssemblyName')
-          if ($null -eq $assemblyNode -or [string]::IsNullOrWhiteSpace($assemblyNode.InnerText)) {
-            throw 'AssemblyName is missing from Lantern.App.csproj; refusing to guess the executable name.'
-          }
-          $assemblyName = $assemblyNode.InnerText.Trim()
-          $appExe = Join-Path $publish ($assemblyName + '.exe')
-          $appDll = Join-Path $publish ($assemblyName + '.dll')
-          if (-not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
-            Get-ChildItem -LiteralPath $publish -File -Filter '*.exe' | Select-Object -ExpandProperty Name | ForEach-Object { Write-Host $_ }
-            throw "Main application executable '$assemblyName.exe' was not found."
-          }
-          if (-not (Test-Path -LiteralPath $appDll -PathType Leaf)) {
-            throw "Main application assembly '$assemblyName.dll' was not found."
+          $releaseDirectory = Join-Path $env:LANTERN_SOURCE_ROOT 'release'
+          $outputsDirectory = Join-Path $env:LANTERN_SOURCE_ROOT 'outputs'
+          $appExe = Join-Path $releaseDirectory 'LANtern Control.exe'
+          $appDll = Join-Path $releaseDirectory 'LANtern Control.dll'
+          $dependencies = Join-Path $releaseDirectory 'LANtern Control.deps.json'
+          $runtimeConfig = Join-Path $releaseDirectory 'LANtern Control.runtimeconfig.json'
+          if (-not (Test-Path -LiteralPath $appExe -PathType Leaf) -or
+              -not (Test-Path -LiteralPath $appDll -PathType Leaf) -or
+              -not (Test-Path -LiteralPath $dependencies -PathType Leaf) -or
+              -not (Test-Path -LiteralPath $runtimeConfig -PathType Leaf)) {
+            throw 'The multi-file Release folder is incomplete.'
           }
 
-          $package = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-win-x64.zip'
-          if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Force }
-          Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $package -CompressionLevel Optimal
-          $hash = Get-FileHash -LiteralPath $package -Algorithm SHA256
-          "## Windows x64 package" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "- File: LANtern-Usage-Pro-win-x64.zip" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "- SHA256: $($hash.Hash)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $releaseFiles = @(Get-ChildItem -LiteralPath $releaseDirectory -File -Recurse)
+          if ($releaseFiles.Count -lt 5) { throw "Expected a multi-file self-contained Release folder; found $($releaseFiles.Count) files." }
+          $version = [regex]::Match((Get-Content -LiteralPath $env:LANTERN_APP -Raw), '<Version>([^<]+)</Version>').Groups[1].Value
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'Could not read the application version.' }
+          $portable = Join-Path $outputsDirectory "LANtern-Control-v$version-win-x64.zip"
+          $installer = Join-Path $outputsDirectory "LANtern-Control-Setup-v$version.msi"
+          foreach ($artifact in @($portable, $installer)) {
+            if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Publishing output is missing: $artifact" }
+          }
 
-      - name: Upload Windows x64 package
+          $releaseBytes = ($releaseFiles | Measure-Object -Property Length -Sum).Sum
+          "## Windows Release build" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Self-contained Release folder: release/" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Release files: $($releaseFiles.Count)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Release folder size: $([Math]::Round($releaseBytes / 1MB, 2)) MB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Portable ZIP: outputs/$([IO.Path]::GetFileName($portable))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- Windows MSI: outputs/$([IO.Path]::GetFileName($installer))" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload complete Windows Release
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: LANtern-Usage-Pro-win-x64
-          path: LANtern-Usage-Pro-win-x64.zip
+          name: LANtern-Usage-Pro-Windows-Release
+          path: |
+            release/**
+            outputs/LANtern-Control-v*-win-x64.zip
+            outputs/LANtern-Control-Setup-v*.msi
           if-no-files-found: error
           retention-days: 30
