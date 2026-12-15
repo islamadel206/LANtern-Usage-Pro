@@ -620,7 +620,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="NETWORK ADAPTER"
+                            <TextBlock Text="WI-FI NETWORK"
                                        Foreground="{StaticResource SecondaryText}"
                                        FontSize="10"
                                        FontWeight="SemiBold" />
@@ -631,7 +631,7 @@
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Name}"
+                                            <TextBlock Text="{Binding DisplayName}"
                                                        Foreground="{StaticResource PrimaryText}"
                                                        FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding Summary}"
