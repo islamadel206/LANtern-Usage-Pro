@@ -6,7 +6,6 @@ on:
     paths:
       - 'LANtern-Control-with-usage-quotas-source-v2.zip'
       - '.github/workflows/build-windows.yml'
-      - '.github/workflows/actions-diagnostic.yml'
   workflow_dispatch: {}
 
 permissions:
@@ -18,108 +17,67 @@ concurrency:
 
 jobs:
   build:
-    name: Extract, patch, test and publish Windows x64
+    name: Restore, audit, test and publish Windows x64
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up .NET 10 SDK
+      - name: Set up .NET SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Extract uploaded source archive
+      - name: Extract the uploaded LANtern source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $archive = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Control-with-usage-quotas-source-v2.zip'
-          if (-not (Test-Path -LiteralPath $archive)) { throw "Source archive is missing: $archive" }
+          if (-not (Test-Path -LiteralPath $archive)) { throw "Source archive not found: $archive" }
 
-          $extractRoot = Join-Path $env:RUNNER_TEMP 'lantern-source'
-          if (Test-Path -LiteralPath $extractRoot) { Remove-Item -LiteralPath $extractRoot -Recurse -Force }
-          New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
-          Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot -Force
+          $sourceRoot = Join-Path $env:RUNNER_TEMP 'lantern-source'
+          if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
+          New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $sourceRoot -Force
 
-          $deviceFiles = @(Get-ChildItem -LiteralPath $extractRoot -Recurse -File -Filter 'DeviceUsageLedger.cs')
-          if ($deviceFiles.Count -ne 1) {
-            Get-ChildItem -LiteralPath $extractRoot -Recurse -File | Select-Object -First 150 -ExpandProperty FullName | ForEach-Object { Write-Host $_ }
-            throw "Expected exactly one DeviceUsageLedger.cs; found $($deviceFiles.Count)."
-          }
+          $solutions = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -File | Where-Object { $_.Name -eq 'LanternControl.slnx' -or $_.Name -eq 'LanternControl.sln' })
+          if ($solutions.Count -ne 1) { throw "Expected one LANtern solution file; found $($solutions.Count)." }
 
-          $solutions = @(Get-ChildItem -LiteralPath $extractRoot -Recurse -File | Where-Object { $_.Name -eq 'LanternControl.slnx' -or $_.Name -eq 'LanternControl.sln' })
-          if ($solutions.Count -eq 0) { throw 'No LanternControl solution (.slnx or .sln) was found in the archive.' }
-          $solution = $solutions | Select-Object -First 1
+          $apps = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Filter 'Lantern.App.csproj')
+          if ($apps.Count -ne 1) { throw "Expected one Windows app project; found $($apps.Count)." }
 
-          $appProjects = @(Get-ChildItem -LiteralPath $extractRoot -Recurse -File -Filter 'Lantern.App.csproj')
-          if ($appProjects.Count -ne 1) { throw "Expected exactly one Lantern.App.csproj; found $($appProjects.Count)." }
+          "LANTERN_SOURCE_ROOT=$sourceRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LANTERN_SOLUTION=$($solutions[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LANTERN_APP=$($apps[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-          "LANTERN_ROOT=$extractRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "LANTERN_LEDGER=$($deviceFiles[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "LANTERN_SOLUTION=$($solution.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "LANTERN_APP=$($appProjects[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          Write-Host "Extracted source: $extractRoot"
-          Write-Host "Ledger: $($deviceFiles[0].FullName)"
-          Write-Host "Solution: $($solution.FullName)"
-          Write-Host "App project: $($appProjects[0].FullName)"
+          Write-Host "Source extracted: $sourceRoot"
+          Write-Host "Solution: $($solutions[0].FullName)"
+          Write-Host "Windows app: $($apps[0].FullName)"
+          Write-Host "C# source files: $(@(Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Filter '*.cs').Count)"
 
-      - name: Apply exact duplicate-local-name compiler fix
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $path = $env:LANTERN_LEDGER
-          $text = Get-Content -LiteralPath $path -Raw
-          $needle = 'if (quotas.TryGetValue(mac, out var quota) && quota.Enabled)'
-          $replacement = 'if (quotas.TryGetValue(mac, out var configuredQuota) && configuredQuota.Enabled)'
-
-          $methodStart = $text.IndexOf('public void RecordForwarded(', [StringComparison]::Ordinal)
-          if ($methodStart -lt 0) { throw 'RecordForwarded method was not found.' }
-          $index = $text.IndexOf($needle, $methodStart, [StringComparison]::Ordinal)
-          if ($index -lt 0) {
-            $text.Substring($methodStart, [Math]::Min(5000, $text.Length - $methodStart)) | Write-Host
-            throw 'Expected inner quota declaration was not found. No guessed replacement was made.'
-          }
-
-          $backup = "$path.before-quota-fix.bak"
-          Copy-Item -LiteralPath $path -Destination $backup -Force
-          $patched = $text.Substring(0, $index) + $replacement + $text.Substring($index + $needle.Length)
-          Set-Content -LiteralPath $path -Value $patched -Encoding utf8
-
-          $verify = Get-Content -LiteralPath $path -Raw
-          if (-not $verify.Contains($replacement)) { throw 'Patched declaration was not found after writing.' }
-          if (-not $verify.Contains($needle)) { throw 'The later quota declaration should remain unchanged but was not found.' }
-          Write-Host "Backup: $backup"
-          Write-Host 'Patched one inner local variable name only; quota calculation and enforcement logic were not changed.'
-
-      - name: Restore dependencies and run NuGet vulnerability audit
+      - name: Restore packages and fail on NuGet vulnerabilities
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet --info
-          dotnet restore $env:LANTERN_SOLUTION -p:NuGetAudit=true
-          if ($LASTEXITCODE -ne 0) { throw "NuGet restore/audit failed with exit code $LASTEXITCODE." }
+          dotnet restore $env:LANTERN_SOLUTION -p:NuGetAudit=true -p:NuGetAuditLevel=low "-warnaserror:NU1900;NU1901;NU1902;NU1903;NU1904"
+          if ($LASTEXITCODE -ne 0) { throw "Restore or security audit failed with exit code $LASTEXITCODE." }
 
           $audit = dotnet list $env:LANTERN_SOLUTION package --vulnerable --include-transitive 2>&1
           $auditExit = $LASTEXITCODE
           $audit | ForEach-Object { Write-Host $_ }
-          if ($auditExit -ne 0) { throw "NuGet vulnerability report command failed with exit code $auditExit." }
+          if ($auditExit -ne 0) { throw "NuGet vulnerability report failed with exit code $auditExit." }
+          Write-Host 'NuGet vulnerability listing completed. Any NU1900-NU1904 finding would already have failed restore.'
 
-          $auditText = $audit -join [Environment]::NewLine
-          if ($auditText -match '(?im)^\s*(Critical|High|Moderate|Low)\s*$' -or
-              $auditText -match '(?im)has the following vulnerable packages') {
-            throw 'NuGet audit reported vulnerable packages. Release is blocked pending remediation.'
-          }
-          Write-Host 'NuGet audit found no vulnerable package entries.'
-
-      - name: Run complete solution test suite
+      - name: Run all solution tests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           dotnet test $env:LANTERN_SOLUTION --configuration Release --no-restore --logger 'console;verbosity=normal'
           if ($LASTEXITCODE -ne 0) { throw "Solution tests failed with exit code $LASTEXITCODE." }
 
-      - name: Publish self-contained Windows x64 application
+      - name: Publish Windows x64 self-contained application
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -129,17 +87,21 @@ jobs:
           dotnet publish $env:LANTERN_APP --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugSymbols=false -p:DebugType=None -o $publish
           if ($LASTEXITCODE -ne 0) { throw "Windows x64 publish failed with exit code $LASTEXITCODE." }
 
-          $exe = Get-ChildItem -LiteralPath $publish -File -Filter '*.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'Published Windows executable was not found.' }
+          $executables = @(Get-ChildItem -LiteralPath $publish -File -Filter '*.exe')
+          if ($executables.Count -eq 0) { throw 'Published executable was not found.' }
+          if (-not (Get-ChildItem -LiteralPath $publish -File -Filter '*.dll' | Where-Object { $_.Name -match '^Lantern\.App\.dll$' })) {
+            throw 'Published application assembly was not found; refusing to package an incomplete output.'
+          }
 
-          $out = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-win-x64.zip'
-          if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force }
-          Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $out -CompressionLevel Optimal
-          $hash = Get-FileHash -LiteralPath $out -Algorithm SHA256
-          "SHA256: $($hash.Hash)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          "Windows x64 package created: LANtern-Usage-Pro-win-x64.zip" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $package = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Usage-Pro-win-x64.zip'
+          if (Test-Path -LiteralPath $package) { Remove-Item -LiteralPath $package -Force }
+          Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $package -CompressionLevel Optimal
+          $hash = Get-FileHash -LiteralPath $package -Algorithm SHA256
+          "## Windows x64 package" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- File: LANtern-Usage-Pro-win-x64.zip" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- SHA256: $($hash.Hash)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
-      - name: Upload Windows release package
+      - name: Upload Windows x64 package
         if: success()
         uses: actions/upload-artifact@v4
         with:
