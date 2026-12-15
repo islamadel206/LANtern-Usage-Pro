@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Security.Cryptography;
 using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,10 +28,6 @@ public partial class MainWindow : Window
     private static readonly HttpClient UpdateHttpClient = new()
     {
         Timeout = TimeSpan.FromSeconds(5),
-    };
-    private static readonly HttpClient UpdateDownloadHttpClient = new()
-    {
-        Timeout = TimeSpan.FromMinutes(15),
     };
     private readonly DeviceRegistry registry = new();
     private readonly TrafficPolicy policy = new();
@@ -266,149 +261,15 @@ public partial class MainWindow : Window
 
             if (prompt.Choice == UpdatePromptChoice.Update)
             {
-                try
+                Process.Start(new ProcessStartInfo(available.ReleasePage.AbsoluteUri)
                 {
-                    await DownloadAndInstallUpdateAsync(available);
-                }
-                catch (Exception exception)
-                {
-                    MessageBox.Show(
-                        $"The update could not be downloaded or started. Your current version is unchanged.\n\n{exception.Message}",
-                        "LANtern update",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                }
+                    UseShellExecute = true,
+                });
             }
         }
         catch (Exception)
         {
             // Update checks are optional and must never interrupt app startup.
-        }
-    }
-
-    private async Task DownloadAndInstallUpdateAsync(UpdateAvailability available)
-    {
-        ArgumentNullException.ThrowIfNull(available);
-
-        if (available.AssetDownloadUri is null ||
-            string.IsNullOrWhiteSpace(available.AssetName) ||
-            string.IsNullOrWhiteSpace(available.Sha256))
-        {
-            Process.Start(new ProcessStartInfo(available.ReleasePage.AbsoluteUri)
-            {
-                UseShellExecute = true,
-            });
-            return;
-        }
-
-        const long maximumUpdateBytes = 512L * 1024 * 1024;
-        var assetName = available.AssetName;
-        if (!string.Equals(Path.GetFileName(assetName), assetName, StringComparison.Ordinal) ||
-            !string.Equals(Path.GetExtension(assetName), ".msi", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException("The official Windows update asset is not a valid MSI filename.");
-        }
-
-        var expectedHash = Convert.FromHexString(available.Sha256);
-        if (expectedHash.Length != 32)
-        {
-            throw new InvalidOperationException("The update manifest contains an invalid SHA256 checksum.");
-        }
-
-        var updateDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LANternControl",
-            "Updates");
-        Directory.CreateDirectory(updateDirectory);
-
-        var installerPath = Path.Combine(updateDirectory, assetName);
-        var temporaryPath = Path.Combine(updateDirectory, $"{assetName}.{Guid.NewGuid():N}.download");
-        SetStatus($"Downloading LANtern v{available.LatestVersion.ToString(3)}…", null);
-
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, available.AssetDownloadUri);
-            request.Headers.UserAgent.ParseAdd("LANtern-Usage-Pro");
-            using var response = await UpdateDownloadHttpClient.SendAsync(
-                request,
-                HttpCompletionOption.ResponseHeadersRead);
-            response.EnsureSuccessStatusCode();
-
-            if (response.Content.Headers.ContentLength is > maximumUpdateBytes)
-            {
-                throw new InvalidOperationException("The update file is larger than the allowed download limit.");
-            }
-
-            await using var source = await response.Content.ReadAsStreamAsync();
-            await using (var destination = new FileStream(
-                temporaryPath,
-                FileMode.CreateNew,
-                FileAccess.Write,
-                FileShare.None,
-                81920,
-                FileOptions.Asynchronous | FileOptions.WriteThrough))
-            using (var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
-            {
-                var buffer = new byte[81920];
-                long totalBytes = 0;
-                while (true)
-                {
-                    var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length));
-                    if (read == 0)
-                    {
-                        break;
-                    }
-
-                    totalBytes += read;
-                    if (totalBytes > maximumUpdateBytes)
-                    {
-                        throw new InvalidOperationException("The update file exceeded the allowed download limit.");
-                    }
-
-                    hasher.AppendData(buffer, 0, read);
-                    await destination.WriteAsync(buffer.AsMemory(0, read));
-                }
-
-                await destination.FlushAsync();
-                var actualHash = hasher.GetHashAndReset();
-                if (!CryptographicOperations.FixedTimeEquals(actualHash, expectedHash))
-                {
-                    throw new InvalidDataException("The downloaded update failed SHA256 verification and will not be installed.");
-                }
-            }
-
-            File.Move(temporaryPath, installerPath, overwrite: true);
-            SetStatus("Update verified. Restoring network control before installation…", null);
-
-            if (engine.IsRunning)
-            {
-                await StopEngineAsync();
-            }
-
-            await engine.DisposeAsync();
-
-            var installerProcess = Process.Start(new ProcessStartInfo("msiexec.exe")
-            {
-                Arguments = $"/i \"{installerPath}\" /passive /norestart",
-                UseShellExecute = true,
-                Verb = "runas",
-            });
-            if (installerProcess is null)
-            {
-                throw new InvalidOperationException("Windows Installer could not be started.");
-            }
-
-            closeAfterStop = true;
-            Close();
-        }
-        catch
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-
-            throw;
         }
     }
 
