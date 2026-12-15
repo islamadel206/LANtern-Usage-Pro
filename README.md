@@ -96,14 +96,9 @@ The desktop interface continues to run as the normal user.
 
 There are two ways to install the Windows edition:
 
-**Automatic bootstrap from the repository:** download this repository, open PowerShell in its folder, and run:
+**Automatic bootstrap from the repository:** download this repository and double-click `Install-LANtern.bat`. It launches the PowerShell installer, which requests administrator permission when needed.
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass -Force
-.\Install-LANtern.ps1
-```
-
-The script requests administrator permission, checks for Npcap, reads the latest published GitHub Release, downloads the MSI and update manifest, verifies the SHA256 checksum, then runs Windows Installer. It refuses untrusted download URLs or checksum mismatches. Npcap remains a separate official prerequisite and is not silently bundled or installed.
+You can also run `Install-LANtern.ps1` directly from PowerShell. The bootstrap checks for Npcap, reads the latest published GitHub Release, downloads the MSI and update manifest, verifies the SHA256 checksum, then runs Windows Installer. It refuses untrusted download URLs or checksum mismatches. Npcap remains a separate official prerequisite and is not silently bundled or installed.
 
 **Direct download:** get the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
 
