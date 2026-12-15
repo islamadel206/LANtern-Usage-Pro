@@ -6,20 +6,23 @@ namespace Lantern.App.Services;
 
 public static class WindowsAdapterService
 {
+    /// <summary>
+    /// Returns only active Wi-Fi adapters. The displayed network name comes from the Windows
+    /// WLAN API; the adapter description remains visible as the hardware identity.
+    /// </summary>
     public static IReadOnlyList<AdapterProfile> GetUsableAdapters()
     {
         return NetworkInterface.GetAllNetworkInterfaces()
             .Where(
                 adapter =>
                     adapter.OperationalStatus == OperationalStatus.Up &&
-                    adapter.NetworkInterfaceType is not NetworkInterfaceType.Loopback and
-                        not NetworkInterfaceType.Tunnel &&
+                    adapter.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 &&
                     adapter.GetPhysicalAddress().GetAddressBytes().Length == 6)
             .Select(TryCreateProfile)
             .Where(profile => profile is not null)
             .Cast<AdapterProfile>()
             .OrderByDescending(IsDefaultPrivateLan)
-            .ThenBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(profile => profile.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
 
@@ -37,6 +40,8 @@ public static class WindowsAdapterService
             return null;
         }
 
+        var wifiConnection = WlanConnectionReader.TryGetCurrentConnection(adapter.Id);
+
         return new AdapterProfile(
             adapter.Id,
             adapter.Name,
@@ -44,7 +49,9 @@ public static class WindowsAdapterService
             address.Address,
             address.PrefixLength,
             gateway.Address,
-            adapter.GetPhysicalAddress());
+            adapter.GetPhysicalAddress(),
+            wifiConnection?.Ssid,
+            wifiConnection?.Bssid);
     }
 
     private static bool IsDefaultPrivateLan(AdapterProfile profile)
