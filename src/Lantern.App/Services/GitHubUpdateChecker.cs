@@ -20,7 +20,7 @@ public sealed record UpdateAvailability(
 public sealed class GitHubUpdateChecker(HttpClient httpClient)
 {
     private static readonly Uri LatestReleaseEndpoint = new(
-        "https://api.github.com/repos/humane125/LANtern-Control/releases/latest");
+        "https://api.github.com/repos/islamadel206/LANtern-Usage-Pro/releases/latest");
 
     public static bool ShouldCheck(
         bool disabled,
@@ -170,7 +170,7 @@ public sealed class GitHubUpdateChecker(HttpClient httpClient)
             parsed.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(parsed.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
             !parsed.AbsolutePath.StartsWith(
-                "/humane125/LANtern-Control/releases/",
+                "/islamadel206/LANtern-Usage-Pro/releases/",
                 StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -187,7 +187,7 @@ public sealed class GitHubUpdateChecker(HttpClient httpClient)
             parsed.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(parsed.Host, "github.com", StringComparison.OrdinalIgnoreCase) ||
             !parsed.AbsolutePath.StartsWith(
-                "/humane125/LANtern-Control/releases/download/",
+                "/islamadel206/LANtern-Usage-Pro/releases/download/",
                 StringComparison.OrdinalIgnoreCase))
         {
             return false;
