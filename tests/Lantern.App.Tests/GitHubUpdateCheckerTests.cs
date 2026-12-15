@@ -33,7 +33,7 @@ public sealed class GitHubUpdateCheckerTests
         using var client = CreateClient(HttpStatusCode.OK, """
             {
               "tag_name": "v0.4.0",
-              "html_url": "https://github.com/humane125/LANtern-Control/releases/tag/v0.4.0",
+              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0",
               "name": "LANtern Control v0.4.0",
               "draft": false,
               "prerelease": false,
@@ -49,7 +49,7 @@ public sealed class GitHubUpdateCheckerTests
         Assert.NotNull(result);
         Assert.Equal(new Version(0, 4, 0, 0), result.LatestVersion);
         Assert.Equal(
-            new Uri("https://github.com/humane125/LANtern-Control/releases/tag/v0.4.0"),
+            new Uri("https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0"),
             result.ReleasePage);
     }
 
@@ -59,7 +59,7 @@ public sealed class GitHubUpdateCheckerTests
         using var client = CreateClient(HttpStatusCode.OK, """
             {
               "tag_name": "v0.3.29",
-              "html_url": "https://github.com/humane125/LANtern-Control/releases/tag/v0.3.29",
+              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.3.29",
               "name": "LANtern Control v0.3.29",
               "draft": false,
               "prerelease": false,
@@ -76,7 +76,7 @@ public sealed class GitHubUpdateCheckerTests
     }
 
     [Theory]
-    [InlineData("not-a-version", "https://github.com/humane125/LANtern-Control/releases/latest")]
+    [InlineData("not-a-version", "https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest")]
     [InlineData("v9.0.0", "https://example.com/not-lantern")]
     public async Task CheckAsync_RejectsInvalidReleaseData(string tag, string page)
     {
@@ -120,15 +120,15 @@ public sealed class GitHubUpdateCheckerTests
             """
             {
               "tag_name": "v0.4.0",
-              "html_url": "https://github.com/humane125/LANtern-Control/releases/tag/v0.4.0",
+              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0",
               "assets": [
                 {
                   "name": "lantern-update-manifest.json",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/lantern-update-manifest.json"
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/lantern-update-manifest.json"
                 },
                 {
                   "name": "LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
                   "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
                 }
               ]
@@ -164,15 +164,15 @@ public sealed class GitHubUpdateCheckerTests
         using var client = CreateManifestClient("""
             {
               "tag_name": "v0.4.0",
-              "html_url": "https://github.com/humane125/LANtern-Control/releases/tag/v0.4.0",
+              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0",
               "assets": [
                 {
                   "name": "lantern-update-manifest.json",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/lantern-update-manifest.json"
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/lantern-update-manifest.json"
                 },
                 {
                   "name": "LANtern-Control-Setup-v0.4.0-win-x64.msi",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/LANtern-Control-Setup-v0.4.0-win-x64.msi"
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-Setup-v0.4.0-win-x64.msi"
                 }
               ]
             }
@@ -204,15 +204,15 @@ public sealed class GitHubUpdateCheckerTests
             """
             {
               "tag_name": "v0.4.0",
-              "html_url": "https://github.com/humane125/LANtern-Control/releases/tag/v0.4.0",
+              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0",
               "assets": [
                 {
                   "name": "lantern-update-manifest.json",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/lantern-update-manifest.json"
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/lantern-update-manifest.json"
                 },
                 {
                   "name": "LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
-                  "browser_download_url": "https://github.com/humane125/LANtern-Control/releases/download/v0.4.0/LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
+                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage",
                   "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
                 }
               ]
