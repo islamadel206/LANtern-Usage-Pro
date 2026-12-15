@@ -139,7 +139,7 @@ try {
     Write-Host 'Npcap is a separate prerequisite and was not bundled or silently installed.'
 }
 catch {
-    Write-Error $_
+    Write-Warning $_
     Write-Host "Installer diagnostics retained at: $tempDirectory" -ForegroundColor Yellow
     exit 1
 }
