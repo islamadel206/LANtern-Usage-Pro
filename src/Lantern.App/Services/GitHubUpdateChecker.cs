@@ -15,7 +15,8 @@ public sealed record UpdateAvailability(
     Version LatestVersion,
     Uri ReleasePage,
     string? AssetName = null,
-    string? Sha256 = null);
+    string? Sha256 = null,
+    Uri? AssetDownloadUri = null);
 
 public sealed class GitHubUpdateChecker(HttpClient httpClient)
 {
@@ -128,7 +129,7 @@ public sealed class GitHubUpdateChecker(HttpClient httpClient)
             var releaseAsset = release.Assets?.FirstOrDefault(asset =>
                 string.Equals(asset.Name, platformRelease.Asset, StringComparison.Ordinal));
             if (releaseAsset is null ||
-                !TryGetOfficialAssetUri(releaseAsset.BrowserDownloadUrl, out _) ||
+                !TryGetOfficialAssetUri(releaseAsset.BrowserDownloadUrl, out var assetDownloadUri) ||
                 !DigestMatchesWhenPresent(releaseAsset.Digest, sha256))
             {
                 return null;
@@ -138,7 +139,8 @@ public sealed class GitHubUpdateChecker(HttpClient httpClient)
                 platformVersion,
                 releasePage,
                 releaseAsset.Name,
-                sha256);
+                sha256,
+                assetDownloadUri);
         }
         catch (Exception exception) when (exception is
             HttpRequestException or
