@@ -6,6 +6,17 @@ on:
     paths:
       - 'LANtern-Control-with-usage-quotas-source-v2.zip'
       - '.github/workflows/build-windows.yml'
+      - 'LanternControl.slnx'
+      - 'src/**'
+      - 'tests/**'
+      - 'tools/**'
+      - 'scripts/**'
+      - 'installer/**'
+      - 'assets/**'
+      - 'packaging/**'
+      - 'README.md'
+      - '.gitignore'
+      - 'THIRD-PARTY-NOTICES.txt'
   workflow_dispatch: {}
 
 permissions:
@@ -33,13 +44,21 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $archive = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Control-with-usage-quotas-source-v2.zip'
-          if (-not (Test-Path -LiteralPath $archive)) { throw "Source archive not found: $archive" }
+          $sourceRoot = $env:GITHUB_WORKSPACE
+          $rootSolution = Join-Path $sourceRoot 'LanternControl.slnx'
+          if (Test-Path -LiteralPath $rootSolution) {
+            Write-Host "Using the editable source tree from the repository: $sourceRoot"
+          }
+          else {
+            $archive = Join-Path $env:GITHUB_WORKSPACE 'LANtern-Control-with-usage-quotas-source-v2.zip'
+            if (-not (Test-Path -LiteralPath $archive)) { throw "Neither an extracted solution nor the source archive was found." }
 
-          $sourceRoot = Join-Path $env:RUNNER_TEMP 'lantern-source'
-          if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
-          New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
-          Expand-Archive -LiteralPath $archive -DestinationPath $sourceRoot -Force
+            $sourceRoot = Join-Path $env:RUNNER_TEMP 'lantern-source'
+            if (Test-Path -LiteralPath $sourceRoot) { Remove-Item -LiteralPath $sourceRoot -Recurse -Force }
+            New-Item -ItemType Directory -Path $sourceRoot -Force | Out-Null
+            Expand-Archive -LiteralPath $archive -DestinationPath $sourceRoot -Force
+            Write-Host "Extracted the uploaded source archive to: $sourceRoot"
+          }
 
           $solutions = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -File | Where-Object { $_.Name -eq 'LanternControl.slnx' -or $_.Name -eq 'LanternControl.sln' })
           if ($solutions.Count -ne 1) { throw "Expected one LANtern solution file; found $($solutions.Count)." }
