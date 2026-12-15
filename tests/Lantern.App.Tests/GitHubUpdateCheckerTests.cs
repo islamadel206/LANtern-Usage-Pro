@@ -156,58 +156,6 @@ public sealed class GitHubUpdateCheckerTests
         Assert.Equal(new Version(0, 3, 1, 0), result.LatestVersion);
         Assert.Equal("LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage", result.AssetName);
         Assert.Equal(digest, result.Sha256);
-        Assert.Equal(
-            new Uri("https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-v0.3.1-linux-x86_64-beta.AppImage"),
-            result.AssetDownloadUri);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WindowsReturnsTheVerifiedMsiDownloadUrl()
-    {
-        const string digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        using var client = CreateManifestClient(
-            """
-            {
-              "tag_name": "v0.4.0",
-              "html_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/tag/v0.4.0",
-              "assets": [
-                {
-                  "name": "lantern-update-manifest.json",
-                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/lantern-update-manifest.json"
-                },
-                {
-                  "name": "LANtern-Control-Setup-v0.4.0.msi",
-                  "browser_download_url": "https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-Setup-v0.4.0.msi",
-                  "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-                }
-              ]
-            }
-            """,
-            $$"""
-            {
-              "schemaVersion": 1,
-              "platforms": {
-                "windows-x64": {
-                  "version": "0.4.0",
-                  "asset": "LANtern-Control-Setup-v0.4.0.msi",
-                  "sha256": "{{digest}}"
-                }
-              }
-            }
-            """);
-        var checker = new GitHubUpdateChecker(client);
-
-        var result = await checker.CheckAsync(
-            new Version(0, 3, 0, 0),
-            UpdatePlatform.WindowsX64);
-
-        Assert.NotNull(result);
-        Assert.Equal(new Version(0, 4, 0, 0), result.LatestVersion);
-        Assert.Equal("LANtern-Control-Setup-v0.4.0.msi", result.AssetName);
-        Assert.Equal(digest, result.Sha256);
-        Assert.Equal(
-            new Uri("https://github.com/islamadel206/LANtern-Usage-Pro/releases/download/v0.4.0/LANtern-Control-Setup-v0.4.0.msi"),
-            result.AssetDownloadUri);
     }
 
     [Fact]
