@@ -28,10 +28,11 @@ use case.
 
 ## Features
 
-- Discover devices connected to the same Ethernet or Wi-Fi network.
+- Discover devices connected to the same IPv4 local network. The customized Windows build selects active Wi-Fi interfaces only.
 - Resolve device names using DHCP, reverse DNS, NetBIOS, and mDNS information.
 - Remember device names, aliases, and rules between application launches.
 - Display live per-device download and upload speeds.
+- Show the actual connected Wi-Fi SSID and access-point BSSID on Windows, alongside the physical adapter description and local network addresses.
 - Keep a ten-minute network activity chart with 2.5-second samples.
 - Apply independent download and upload limits in `KB/s`.
 - Pause and restore a device's IPv4 internet connection.
@@ -86,8 +87,7 @@ The desktop interface continues to run as the normal user.
 
 ### Network
 
-- The controller computer and target devices must be on the same IPv4 broadcast
-  network.
+- The Windows Usage Pro build uses Wi-Fi only; the controller and target devices must be on the same IPv4 broadcast network. Linux upstream builds may use other supported interfaces.
 - A stable connection is required. Ethernet is recommended. If Wi-Fi is used,
   keep the controller near the router and prefer 5 GHz when possible.
 
@@ -141,8 +141,7 @@ disconnecting the selected adapter, suspending, or rebooting.
 
 1. On Windows, launch LANtern Control as Administrator. On Linux, open the
    configured AppImage normally after completing its one-time setup.
-2. Select the network adapter whose local IP address and gateway match the
-   network you want to manage.
+2. On the customized Windows build, select the Wi-Fi network by its real SSID. The detail line shows the physical adapter model, local IP, gateway and BSSID. Confirm it is the network you intend to manage.
 3. Click **Start control** and wait for connected devices to appear.
 4. Click **Refresh devices** when you want to run a fresh discovery scan.
 5. Enter a download or upload limit in `KB/s`. A value of `0` means unlimited.
