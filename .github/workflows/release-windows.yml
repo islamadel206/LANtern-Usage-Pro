@@ -1,0 +1,149 @@
+name: LANtern Usage Pro Windows Release
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/release-windows.yml'
+      - 'LanternControl.slnx'
+      - 'src/**'
+      - 'tests/**'
+      - 'installer/**'
+      - 'scripts/**'
+      - 'Install-LANtern.ps1'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.404'
+
+      - name: Validate matching versions
+        id: version
+        shell: pwsh
+        run: |
+          $app = Get-Content 'src/Lantern.App/Lantern.App.csproj' -Raw
+          $wix = Get-Content 'installer/Package.wxs' -Raw
+          $wixProject = Get-Content 'installer/LanternControl.wixproj' -Raw
+          $publish = Get-Content 'scripts/publish.ps1' -Raw
+          $a = [regex]::Match($app, '<Version>([^<]+)</Version>').Groups[1].Value
+          $b = [regex]::Match($wix, '<Package[^>]+Version="([^"]+)"').Groups[1].Value
+          $c = [regex]::Match($wixProject, 'LANtern-Control-Setup-v([0-9.]+)').Groups[1].Value
+          $d = [regex]::Match($publish, 'releaseVersion = "([^"]+)"').Groups[1].Value
+          if ($a -ne $b -or $a -ne $c -or $a -ne $d) { throw 'Project versions do not match.' }
+          "value=$a" | Out-File $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Restore and audit app
+        shell: pwsh
+        run: |
+          dotnet restore 'LanternControl.slnx' -p:NuGetAudit=true -p:NuGetAuditLevel=low -p:NuGetAuditMode=all "-warnaserror:NU1900;NU1901;NU1902;NU1903;NU1904"
+          if ($LASTEXITCODE -ne 0) { throw 'Application restore or security audit failed.' }
+          dotnet list 'LanternControl.slnx' package --vulnerable --include-transitive
+          if ($LASTEXITCODE -ne 0) { throw 'Application vulnerability audit failed.' }
+
+      - name: Restore and audit WiX
+        shell: pwsh
+        run: |
+          dotnet restore 'installer/LanternControl.wixproj' -p:NuGetAudit=true -p:NuGetAuditLevel=low -p:NuGetAuditMode=all "-warnaserror:NU1900;NU1901;NU1902;NU1903;NU1904"
+          if ($LASTEXITCODE -ne 0) { throw 'WiX restore or security audit failed.' }
+          dotnet list 'installer/LanternControl.wixproj' package --vulnerable --include-transitive
+          if ($LASTEXITCODE -ne 0) { throw 'WiX vulnerability audit failed.' }
+
+      - name: Run all tests
+        shell: pwsh
+        run: |
+          dotnet test 'LanternControl.slnx' --configuration Release --no-restore --logger 'console;verbosity=normal'
+          if ($LASTEXITCODE -ne 0) { throw 'Solution tests failed.' }
+
+      - name: Build MSI and portable ZIP
+        shell: pwsh
+        run: |
+          ./scripts/verify-msi-installer.ps1 -ProjectPath ./installer/LanternControl.wixproj
+          if ($LASTEXITCODE -ne 0) { throw 'Installer definition check failed.' }
+          ./scripts/publish.ps1 -Configuration Release -SkipTests
+          if ($LASTEXITCODE -ne 0) { throw 'MSI or portable publishing failed.' }
+
+      - name: Test MSI installation and removal
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.value }}'
+          $msi = (Resolve-Path "outputs/LANtern-Control-Setup-v$version.msi").Path
+          $installLog = Join-Path $env:RUNNER_TEMP 'install.log'
+          $uninstallLog = Join-Path $env:RUNNER_TEMP 'uninstall.log'
+          $installArgs = '/i "' + $msi + '" /qn /norestart /L*v "' + $installLog + '"'
+          $install = Start-Process msiexec.exe -ArgumentList $installArgs -Wait -PassThru
+          if ($install.ExitCode -notin @(0, 3010)) { throw "MSI installation failed: $($install.ExitCode)" }
+          $pf = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+          $exe = Join-Path $pf 'LANtern Control/LANtern Control.exe'
+          if (-not (Test-Path $exe)) { throw 'Installed LANtern executable was not found in Program Files.' }
+          $removeArgs = '/x "' + $msi + '" /qn /norestart /L*v "' + $uninstallLog + '"'
+          $remove = Start-Process msiexec.exe -ArgumentList $removeArgs -Wait -PassThru
+          if ($remove.ExitCode -notin @(0, 3010)) { throw "MSI uninstall failed: $($remove.ExitCode)" }
+          if (Test-Path $exe) { throw 'Application files remain after MSI uninstall.' }
+
+      - name: Create update manifest and SHA256 list
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.value }}'
+          $msi = (Resolve-Path "outputs/LANtern-Control-Setup-v$version.msi").Path
+          $portable = (Resolve-Path "outputs/LANtern-Control-v$version-win-x64.zip").Path
+          ./scripts/New-UpdateManifest.ps1 -WindowsVersion $version -WindowsAssetPath $msi -OutputPath 'outputs/lantern-update-manifest.json'
+          if ($LASTEXITCODE -ne 0) { throw 'Update manifest creation failed.' }
+          $lines = foreach ($file in @($msi, $portable, (Resolve-Path 'outputs/lantern-update-manifest.json').Path)) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $([IO.Path]::GetFileName($file))"
+          }
+          Set-Content 'outputs/SHA256SUMS.txt' -Value $lines -Encoding ascii
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: LANtern-Release-v${{ steps.version.outputs.value }}
+          path: |
+            outputs/LANtern-Control-Setup-v${{ steps.version.outputs.value }}.msi
+            outputs/LANtern-Control-v${{ steps.version.outputs.value }}-win-x64.zip
+            outputs/lantern-update-manifest.json
+            outputs/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LANtern-Release-v${{ needs.build.outputs.version }}
+          path: release-files
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $tag = "v$env:RELEASE_VERSION"
+          $notes = "Windows Wi-Fi edition. Includes MSI installer, portable ZIP, update manifest and SHA256 checksums. Npcap is required separately and is not bundled."
+          $files = @(Get-ChildItem 'release-files' -File | Select-Object -ExpandProperty FullName)
+          if ($files.Count -ne 4) { throw 'Expected exactly four release files.' }
+          gh release create $tag @files --title "LANtern Usage Pro $tag - Windows" --notes $notes --draft
+          if ($LASTEXITCODE -ne 0) {
+            gh release upload $tag @files --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed.' }
+            gh release edit $tag --title "LANtern Usage Pro $tag - Windows" --notes $notes --draft
+          }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the release.' }
+          gh release view $tag
