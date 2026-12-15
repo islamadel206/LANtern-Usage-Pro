@@ -40,7 +40,9 @@ if ($LASTEXITCODE -ne 0) {
 
 $publishedExe = Join-Path $publishDirectory "LANtern Control.exe"
 Write-Host "Published: $publishedExe"
-$portableArchive = Join-Path $projectRoot "outputs\LANtern-Control-v$releaseVersion-win-x64.zip"
+$outputsDirectory = Join-Path $projectRoot "outputs"
+New-Item -ItemType Directory -Path $outputsDirectory -Force | Out-Null
+$portableArchive = Join-Path $outputsDirectory "LANtern-Control-v$releaseVersion-win-x64.zip"
 if (Test-Path -LiteralPath $portableArchive) {
     Remove-Item -LiteralPath $portableArchive -Force
 }
@@ -56,6 +58,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $builtInstaller = Join-Path $projectRoot "packaging\wix\LANtern-Control-Setup-v$releaseVersion.msi"
-$installer = Join-Path $projectRoot "outputs\LANtern-Control-Setup-v$releaseVersion.msi"
+$installer = Join-Path $outputsDirectory "LANtern-Control-Setup-v$releaseVersion.msi"
 Copy-Item -LiteralPath $builtInstaller -Destination $installer -Force
 Write-Host "Installer: $installer"
