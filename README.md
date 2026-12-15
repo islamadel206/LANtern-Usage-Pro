@@ -94,15 +94,7 @@ The desktop interface continues to run as the normal user.
 
 ## Installation
 
-There are two ways to install the Windows edition:
-
-**Automatic bootstrap from the repository:** download this repository and double-click `Install-LANtern.bat`. It launches the PowerShell installer, which requests administrator permission when needed.
-
-You can also run `Install-LANtern.ps1` directly from PowerShell. The bootstrap checks for Npcap, reads the latest published GitHub Release, downloads the MSI and update manifest, verifies the SHA256 checksum, then runs Windows Installer. It refuses untrusted download URLs or checksum mismatches. Npcap remains a separate official prerequisite and is not silently bundled or installed.
-
-**Direct download:** get the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
-
-The published application is self-contained, so a .NET Runtime or SDK installation is not required on the computer that runs it. The SDK and WiX packages are needed only by the build environment.
+Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases](https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest).
 
 ### Windows installer
 
@@ -259,8 +251,8 @@ dotnet test .\tests\Lantern.App.Tests\Lantern.App.Tests.csproj
 .\scripts\publish.ps1
 ```
 
-The publishing script creates the portable application and installer in the
-`outputs` folder.
+The publishing script creates the complete self-contained Windows application folder in
+`release`, then creates a portable ZIP and MSI installer in `outputs`.
 
 The Linux AppImage is built from the Avalonia project and the packaging scripts
 under `packaging/linux`. The reproducible compatibility image uses Ubuntu 20.04.
