@@ -98,10 +98,11 @@ public partial class MainWindow : Window
         Closing += MainWindow_OnClosing;
         Closed += MainWindow_OnClosed;
 
-        var view = CollectionViewSource.GetDefaultView(Devices);
-        view.SortDescriptions.Add(
+        DeviceView = CollectionViewSource.GetDefaultView(Devices);
+        DeviceView.Filter = FilterDevice;
+        DeviceView.SortDescriptions.Add(
             new SortDescription(nameof(DeviceViewModel.IsProtected), ListSortDirection.Ascending));
-        view.SortDescriptions.Add(
+        DeviceView.SortDescriptions.Add(
             new SortDescription(nameof(DeviceViewModel.DisplayName), ListSortDirection.Ascending));
 
         var activityView = CollectionViewSource.GetDefaultView(WebsiteActivity);
@@ -128,6 +129,8 @@ public partial class MainWindow : Window
     }
 
     public ObservableCollection<DeviceViewModel> Devices { get; } = [];
+
+    public ICollectionView DeviceView { get; private set; } = null!;
 
     public ObservableCollection<DeviceActivityViewModel> WebsiteActivity { get; } = [];
 
@@ -883,7 +886,7 @@ public partial class MainWindow : Window
                     : localPreferences.Alias);
         }
 
-        var view = CollectionViewSource.GetDefaultView(Devices);
+        var view = DeviceView;
         var editableView = view as IEditableCollectionView;
         var canMutateView = DeviceListRefreshPolicy.ShouldRefresh(
             Keyboard.FocusedElement is TextBox,
@@ -951,6 +954,7 @@ public partial class MainWindow : Window
             }
 
             viewModel.SetPresence(presence == DevicePresence.Online);
+            viewModel.SetTodayUsage(policy.Usage.GetTotals(key, UsagePeriod.Today).TotalBytes);
         }
 
         if (canMutateView)
@@ -971,8 +975,94 @@ public partial class MainWindow : Window
         RefreshUsagePage();
         _ = SaveUsageIfDueAsync();
         RefreshDashboardSummary();
-        EmptyState.Visibility = Devices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DeviceCountText.Text = $"{Devices.Count} device{(Devices.Count == 1 ? string.Empty : "s")}";
+        RefreshDeviceListPresentation();
+    }
+
+    private bool FilterDevice(object item)
+    {
+        if (item is not DeviceViewModel device)
+        {
+            return false;
+        }
+
+        var query = DeviceSearchBox?.Text?.Trim();
+        if (!string.IsNullOrWhiteSpace(query) &&
+            !device.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            !device.DeviceTypeLabel.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            !device.IpAddress.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+            !device.MacAddress.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var filter = (DeviceFilterSelector?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "all";
+        return filter switch
+        {
+            "online" => device.IsOnline,
+            "offline" => !device.IsOnline,
+            "paused" => device.PauseInternet,
+            "limited" => device.DownloadLimit > 0 || device.UploadLimit > 0,
+            "mobile" => device.DeviceType is DeviceKind.Mobile or DeviceKind.Tablet,
+            _ => true,
+        };
+    }
+
+    private void DeviceSearchBox_OnTextChanged(object sender, TextChangedEventArgs eventArgs)
+    {
+        DeviceView?.Refresh();
+        RefreshDeviceListPresentation();
+    }
+
+    private void DeviceFilters_OnChanged(object sender, SelectionChangedEventArgs eventArgs)
+    {
+        DeviceView?.Refresh();
+        RefreshDeviceListPresentation();
+    }
+
+    private void DeviceSortSelector_OnChanged(object sender, SelectionChangedEventArgs eventArgs)
+    {
+        if (DeviceView is null)
+        {
+            return;
+        }
+
+        DeviceView.SortDescriptions.Clear();
+        DeviceView.SortDescriptions.Add(
+            new SortDescription(nameof(DeviceViewModel.IsProtected), ListSortDirection.Ascending));
+        var sort = (DeviceSortSelector.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "name";
+        var description = sort switch
+        {
+            "download" => new SortDescription(nameof(DeviceViewModel.DownloadBytesPerSecond), ListSortDirection.Descending),
+            "upload" => new SortDescription(nameof(DeviceViewModel.UploadBytesPerSecond), ListSortDirection.Descending),
+            "today" => new SortDescription(nameof(DeviceViewModel.TodayUsageBytes), ListSortDirection.Descending),
+            _ => new SortDescription(nameof(DeviceViewModel.DisplayName), ListSortDirection.Ascending),
+        };
+        DeviceView.SortDescriptions.Add(description);
+        DeviceView.Refresh();
+        RefreshDeviceListPresentation();
+    }
+
+    private void RefreshDeviceListPresentation()
+    {
+        if (DeviceView is null || DeviceCountText is null || EmptyState is null || DeviceGrid is null)
+        {
+            return;
+        }
+
+        var visibleCount = DeviceView.Cast<object>().Count();
+        var totalCount = Devices.Count;
+        EmptyState.Visibility = visibleCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStateTitle.Text = totalCount == 0 ? "No devices observed yet" : "No matching devices";
+        EmptyStateDescription.Text = totalCount == 0
+            ? "Choose an adapter and start control to observe this LAN."
+            : "Change the search text or filters to see more devices.";
+        DeviceCountText.Text = visibleCount == totalCount
+            ? $"{totalCount} device{(totalCount == 1 ? string.Empty : "s")}"
+            : $"{visibleCount} of {totalCount} devices";
+
+        // Fit one to six rows naturally; keep a scrollable grid for larger networks.
+        var visibleRows = Math.Clamp(visibleCount, 1, 6);
+        DeviceGrid.Height = Math.Clamp(40 + (visibleRows * 62), 124, 412);
     }
 
     private Task TrackDeviceRuleChangeAsync(DeviceViewModel device) =>
@@ -1056,6 +1146,26 @@ public partial class MainWindow : Window
     {
         if (!device.CanControl)
         {
+            var protectedPreferences = settings.Devices.TryGetValue(device.MacKey, out var saved)
+                ? saved
+                : settings.Devices[device.MacKey] = new DevicePreferences();
+            if (!string.Equals(protectedPreferences.Alias, device.Alias, StringComparison.Ordinal))
+            {
+                protectedPreferences.Alias = device.Alias;
+                MarkSettingsDirty();
+                try
+                {
+                    await SaveSettingsIfDirtyAsync();
+                    await Dispatcher.InvokeAsync(
+                        () => DetailStatusText.Text = $"Device renamed to {device.DisplayName}.");
+                }
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    await Dispatcher.InvokeAsync(() => DetailStatusText.Text = exception.Message);
+                }
+            }
+
             return;
         }
 
@@ -1633,7 +1743,7 @@ public partial class MainWindow : Window
             DetailStatusText.Text = $"Could not finish saving settings: {exception.Message}";
             MessageBox.Show(
                 this,
-                "LANtern Control could not finish saving your device settings. The window was kept open so you can retry.",
+                "SentryLAN Control could not finish saving your device settings. The window was kept open so you can retry.",
                 "Settings were not fully saved",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -1791,14 +1901,14 @@ public partial class MainWindow : Window
 
         try
         {
-            var iconPath = Path.Combine(AppContext.BaseDirectory, "RedWatcher.ico");
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "SentryLAN.ico");
             var icon = File.Exists(iconPath)
                 ? new System.Drawing.Icon(iconPath)
                 : (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
             trayIconImage = icon;
 
             var contextMenu = new System.Windows.Forms.ContextMenuStrip();
-            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open LANtern Control");
+            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open SentryLAN Control");
             openItem.Click += (_, _) =>
                 Dispatcher.BeginInvoke(new Action(RestoreFromTray));
             var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit");
@@ -1811,7 +1921,7 @@ public partial class MainWindow : Window
             var notifyIcon = new System.Windows.Forms.NotifyIcon
             {
                 Icon = icon,
-                Text = "LANtern Control - Running in background",
+                Text = "SentryLAN Control - Running in background",
                 ContextMenuStrip = contextMenu,
                 Visible = true,
             };
