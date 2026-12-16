@@ -44,11 +44,11 @@ $requirements = [ordered]@{
     "Start Menu shortcut feature" = '<Feature[^>]*Id="StartMenuShortcutFeature"'
     "optional desktop shortcut feature" = '<Feature[^>]*Id="DesktopShortcutFeature"[^>]*Level="200"'
     "MSI build command" = 'dotnet build \$installerProject'
-    "MSI release artifact" = 'LANtern-Control-Setup-v\$releaseVersion\.msi'
+    "MSI release artifact" = 'SentryLAN-Control-Setup-v\$releaseVersion\.msi'
 }
 
 $packageVersion = [regex]::Match($package, '<Package[^>]*?\sVersion="([^"]+)"').Groups[1].Value
-$projectVersion = [regex]::Match($project, '<OutputName>LANtern-Control-Setup-v([^<]+)</OutputName>').Groups[1].Value
+$projectVersion = [regex]::Match($project, '<OutputName>SentryLAN-Control-Setup-v([^<]+)</OutputName>').Groups[1].Value
 $publishVersion = [regex]::Match($publish, '\$releaseVersion\s*=\s*"([^"]+)"').Groups[1].Value
 $applicationVersion = [regex]::Match($appProject, '<Version>([^<]+)</Version>').Groups[1].Value
 if ([string]::IsNullOrWhiteSpace($packageVersion) -or
@@ -84,7 +84,7 @@ if ($appProject -notmatch '<PublishSingleFile>false</PublishSingleFile>' -or
 }
 
 if ($publish -notmatch 'Remove-Item -LiteralPath \$publishDirectory -Recurse -Force' -or
-    $publish -notmatch 'LANtern-Control-v[^"\r\n]*-win-x64\.zip') {
+    $publish -notmatch 'SentryLAN-Control-v[^"\r\n]*-win-x64\.zip') {
     throw "The publish script must clean stale files and create the portable multi-file ZIP."
 }
 
