@@ -61,7 +61,6 @@ public partial class MainWindow : Window
     private bool closingInProgress;
     private bool closeAfterStop;
     private bool exitRequested;
-    private bool isMinimizedToTray;
     private bool trayIconUnavailable;
     private WindowState stateBeforeTray = WindowState.Normal;
     private System.Windows.Forms.NotifyIcon? trayIcon;
@@ -1793,9 +1792,10 @@ public partial class MainWindow : Window
         try
         {
             var iconPath = Path.Combine(AppContext.BaseDirectory, "RedWatcher.ico");
-            trayIconImage = File.Exists(iconPath)
+            var icon = File.Exists(iconPath)
                 ? new System.Drawing.Icon(iconPath)
                 : (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+            trayIconImage = icon;
 
             var contextMenu = new System.Windows.Forms.ContextMenuStrip();
             var openItem = new System.Windows.Forms.ToolStripMenuItem("Open LANtern Control");
@@ -1808,22 +1808,23 @@ public partial class MainWindow : Window
             contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             contextMenu.Items.Add(exitItem);
 
-            trayIcon = new System.Windows.Forms.NotifyIcon
+            var notifyIcon = new System.Windows.Forms.NotifyIcon
             {
-                Icon = trayIconImage,
+                Icon = icon,
                 Text = "LANtern Control - Running in background",
                 ContextMenuStrip = contextMenu,
                 Visible = true,
             };
-            trayIcon.MouseClick += (_, mouseEventArgs) =>
+            notifyIcon.MouseClick += (_, mouseEventArgs) =>
             {
                 if (mouseEventArgs.Button == System.Windows.Forms.MouseButtons.Left)
                 {
                     Dispatcher.BeginInvoke(new Action(RestoreFromTray));
                 }
             };
-            trayIcon.DoubleClick += (_, _) =>
+            notifyIcon.DoubleClick += (_, _) =>
                 Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+            trayIcon = notifyIcon;
         }
         catch (Exception exception)
         {
@@ -1853,7 +1854,6 @@ public partial class MainWindow : Window
         stateBeforeTray = WindowState == WindowState.Minimized
             ? WindowState.Normal
             : WindowState;
-        isMinimizedToTray = true;
         ShowInTaskbar = false;
         WindowState = WindowState.Minimized;
         Hide();
@@ -1861,7 +1861,6 @@ public partial class MainWindow : Window
 
     private void RestoreFromTray()
     {
-        isMinimizedToTray = false;
         ShowInTaskbar = true;
         if (!IsVisible)
         {
