@@ -1078,7 +1078,8 @@
                                                                        Foreground="{StaticResource Accent}"
                                                                        FontSize="10"
                                                                        FontWeight="SemiBold" />
-                                                            <TextBlock Margin="7,0,0,0"
+                                                            <TextBlock x:Name="DeviceMacAddress"
+                                                                       Margin="7,0,0,0"
                                                                        Text="{Binding MacAddress}"
                                                                        Foreground="{StaticResource SecondaryText}"
                                                                        FontSize="9" />
