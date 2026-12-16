@@ -47,6 +47,8 @@ public sealed class LinuxDashboardStateTests
         state.ApplyTrafficRule("0E4F69CCE4F0", new TrafficRule(true, 0, 125));
 
         var saved = settings.Devices["0E4F69CCE4F0"];
+        Assert.False(saved.DownloadLimitEnabled);
+        Assert.True(saved.UploadLimitEnabled);
         Assert.Equal(0, saved.DownloadKiloBytesPerSecond);
         Assert.Equal(125, saved.UploadKiloBytesPerSecond);
         Assert.True(saved.PauseInternet);

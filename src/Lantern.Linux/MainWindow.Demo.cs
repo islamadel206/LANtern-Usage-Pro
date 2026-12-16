@@ -47,6 +47,8 @@ public partial class MainWindow
                 Alias = seed.Name,
                 LearnedHostName = seed.Name,
                 LastKnownIp = seed.IpAddress,
+                DownloadLimitEnabled = seed.DownloadLimit > 0,
+                UploadLimitEnabled = seed.UploadLimit > 0,
                 DownloadKiloBytesPerSecond = seed.DownloadLimit,
                 UploadKiloBytesPerSecond = seed.UploadLimit,
                 PauseInternet = seed.Paused,

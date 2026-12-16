@@ -424,8 +424,8 @@ public partial class MainWindow : Window
                 pair.Key,
                 new TrafficRule(
                     pair.Value.PauseInternet,
-                    pair.Value.DownloadKiloBytesPerSecond,
-                    pair.Value.UploadKiloBytesPerSecond));
+                    pair.Value.DownloadLimitEnabled ? pair.Value.DownloadKiloBytesPerSecond : 0,
+                    pair.Value.UploadLimitEnabled ? pair.Value.UploadKiloBytesPerSecond : 0));
         }
 
         foreach (var pair in settings.BlockedDomains)

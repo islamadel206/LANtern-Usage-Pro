@@ -62,6 +62,8 @@ public sealed class LinuxDashboardState
             settings.Devices[macKey] = preferences;
         }
 
+        preferences.DownloadLimitEnabled = normalized.DownloadKiloBytesPerSecond > 0;
+        preferences.UploadLimitEnabled = normalized.UploadKiloBytesPerSecond > 0;
         preferences.DownloadKiloBytesPerSecond = normalized.DownloadKiloBytesPerSecond;
         preferences.UploadKiloBytesPerSecond = normalized.UploadKiloBytesPerSecond;
         preferences.PauseInternet = normalized.PauseInternet;
