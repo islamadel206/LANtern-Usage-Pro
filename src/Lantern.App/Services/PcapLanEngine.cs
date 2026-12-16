@@ -46,6 +46,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private long forwardedPacketCount;
     private long droppedPacketCount;
     private SendQueue? forwardingSendQueue;
+    private bool nativeSendQueueDisabled;
     private long forwardingQueueStartedAt;
     private readonly object forwardingQueueSync = new();
     private readonly ForwardingPacer forwardingPacer = new();
@@ -111,6 +112,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         var clients = clientMappings.Mappings;
         restoring = false;
         backgroundFailure = null;
+        nativeSendQueueDisabled = false;
         Interlocked.Exchange(ref forwardedPacketCount, 0);
         Interlocked.Exchange(ref droppedPacketCount, 0);
         gatewayResolution = new TaskCompletionSource<PhysicalAddress>(
@@ -143,7 +145,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 $"Capture filter: {forwardingFilter}{Environment.NewLine}" +
                 $"Native Npcap send queue available: {SendQueue.IsHardwareAccelerated}{Environment.NewLine}" +
                 $"Send batch threshold: {ForwardingBatchPolicy.FlushAtBytes} bytes; " +
-                $"maximum batch age: {ForwardingBatchPolicy.MaximumQueueAge.TotalMilliseconds:0.##} ms.");
+                $"maximum batch age: {ForwardingBatchPolicy.MaximumQueueAge.TotalMilliseconds:0.##} ms." + Environment.NewLine +
+                "Paced traffic uses direct packet injection; native SendQueue is reserved for unpaced traffic.");
             RaiseStatus($"Resolving gateway {adapter.GatewayAddress}…");
 
             SendArpPacket(
@@ -742,7 +745,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         return;
                     }
 
-                    SendForwardingPacket(bytes);
+                    SendForwardingPacket(bytes, isPaced: true);
                     policy.Usage.Record(
                         deviceKey,
                         direction,
@@ -1268,8 +1271,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
     }
 
-    private void SendForwardingPacket(byte[] bytes)
+    private void SendForwardingPacket(byte[] bytes, bool isPaced = false)
     {
+        ArgumentNullException.ThrowIfNull(bytes);
         if (restoring)
         {
             return;
@@ -1280,8 +1284,27 @@ public sealed class PcapLanEngine : IAsyncDisposable
         // has already proven that it can inject on this adapter.
         var activeDevice = PacketInjectionPolicy.SelectHandle(arpDevice, forwardingDevice);
         var frames = PacketInjectionPolicy.PrepareFrames(bytes);
-        if (!SendQueue.IsHardwareAccelerated)
+        if (frames.Count == 0)
         {
+            return;
+        }
+
+        for (var index = 0; index < frames.Count; index++)
+        {
+            if (frames[index] is null)
+            {
+                throw new InvalidOperationException(
+                    $"Packet normalization returned a null frame at segment {index + 1}/{frames.Count}.");
+            }
+        }
+
+        if (!PacketInjectionPolicy.ShouldUseNativeSendQueue(
+                isPaced,
+                SendQueue.IsHardwareAccelerated))
+        {
+            // Rate-limited frames have already been paced by ForwardingPacer.
+            // Send them directly instead of putting them through SharpPcap's
+            // extension Add(byte[]) path, which can throw NullReferenceException.
             SendFramesIndividually(activeDevice, bytes.Length, frames);
             return;
         }
@@ -1293,19 +1316,62 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 return;
             }
 
-            forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+            if (nativeSendQueueDisabled)
+            {
+                SendFramesIndividually(activeDevice, bytes.Length, frames);
+                return;
+            }
+
+            var queue = forwardingSendQueue ??=
+                new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
             for (var index = 0; index < frames.Count; index++)
             {
-                var frame = frames[index];
-                if (!forwardingSendQueue.Add(frame))
+                var frame = frames[index] ??
+                    throw new InvalidOperationException("Packet normalization returned a null frame.");
+                try
                 {
-                    FlushForwardingQueueCore();
-                    forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
-                    if (!forwardingSendQueue.Add(frame))
+                    if (!queue.Add(frame))
                     {
-                        throw new InvalidOperationException(
-                            $"Npcap send queue cannot fit a {frame.Length}-byte frame.");
+                        FlushForwardingQueueCore();
+                        queue = forwardingSendQueue ??=
+                            new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+                        if (!queue.Add(frame))
+                        {
+                            throw new InvalidOperationException(
+                                $"Npcap send queue cannot fit a {frame.Length}-byte frame.");
+                        }
                     }
+                }
+                catch (NullReferenceException exception)
+                {
+                    nativeSendQueueDisabled = true;
+                    EngineDiagnostics.Write(
+                        "SharpPcap SendQueue.Add failed; switching this session to direct packet injection",
+                        new InvalidOperationException(
+                            $"Native queue Add failed at segment {index + 1}/{frames.Count}; " +
+                            $"queue-null: {queue is null}; frame-null: {frame is null}; " +
+                            $"frame-length: {frame?.Length ?? 0}; " +
+                            $"buffered-bytes: {queue?.CurrentLength ?? 0}.",
+                            exception));
+
+                    // Preserve any earlier successfully queued frames before
+                    // disabling native batching for the rest of this session.
+                    try
+                    {
+                        FlushForwardingQueueCore();
+                    }
+                    catch (Exception flushException)
+                    {
+                        EngineDiagnostics.Write(
+                            "Could not flush the native send queue before switching to direct injection",
+                            flushException);
+                    }
+
+                    SendFramesIndividually(
+                        activeDevice,
+                        bytes.Length,
+                        frames.Skip(index).ToArray());
+                    return;
                 }
 
                 if (forwardingQueueStartedAt == 0)
@@ -1313,7 +1379,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     forwardingQueueStartedAt = Stopwatch.GetTimestamp();
                 }
 
-                if (forwardingSendQueue.CurrentLength >= ForwardingBatchPolicy.FlushAtBytes)
+                if (queue.CurrentLength >= ForwardingBatchPolicy.FlushAtBytes)
                 {
                     FlushForwardingQueueCore();
                 }

@@ -2,7 +2,7 @@ name: SentryLAN Control - Windows build and security checks
 
 on:
   push:
-    branches: [ main, 'fix/v0.4.2-forwarding-stability' ]
+    branches: [ main, 'fix/v0.4.3-paced-sendqueue-null' ]
     paths:
       - 'LANtern-Control-with-usage-quotas-source-v2.zip'
       - '.github/workflows/build-windows.yml'
