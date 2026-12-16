@@ -581,8 +581,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 }
             }
 
-            HandleBackgroundFailure("Whole-network monitoring transition failed", failure);
-            throw;
+            EngineDiagnostics.Write(
+                "Whole-network monitoring transition failed; previous mode was restored where possible",
+                failure);
+            RaiseStatus(
+                $"Could not change whole-network monitoring mode: {failure.Message}. " +
+                "The previous mode remains selected; the LAN control session is still running.");
+            throw new InvalidOperationException(
+                "Could not safely apply the requested whole-network monitoring mode.",
+                failure);
         }
     }
 
@@ -630,7 +637,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            HandleBackgroundFailure("Device policy interception transition failed", exception);
+            // A single client's ARP transition must not tear down forwarding for
+            // every other managed device. Keep its recovery record for StopAsync.
+            EngineDiagnostics.Write(
+                "Device policy interception transition failed; keeping the control session alive",
+                new InvalidOperationException(
+                    $"Device {normalizedMac}; previous targets {previousTargets}; " +
+                    $"requested targets {currentTargets}.",
+                    exception));
+            RaiseStatus(
+                $"Could not safely update interception for device {normalizedMac}: " +
+                $"{exception.Message}. Other devices remain under control; this device stays in the recovery ledger.");
             throw;
         }
     }
@@ -1320,20 +1337,52 @@ public sealed class PcapLanEngine : IAsyncDisposable
             activeGatewayMac,
             client.Key,
             client.Value);
-        foreach (var frame in frames.Select(targets))
+        try
         {
-            SendArpPacket(frame);
-        }
+            foreach (var frame in frames.Select(targets))
+            {
+                SendArpPacket(frame);
+            }
 
-        var controllerFrames = ArpInterceptionFrames.BuildControllerProtection(
-            activeProfile.LocalMac,
-            activeProfile.LocalAddress,
-            activeGatewayMac,
-            activeProfile.GatewayAddress,
-            client.Value,
-            client.Key);
-        SendArpPacket(controllerFrames.ClientToController);
-        SendArpPacket(controllerFrames.GatewayToController);
+            var controllerFrames = ArpInterceptionFrames.BuildControllerProtection(
+                activeProfile.LocalMac,
+                activeProfile.LocalAddress,
+                activeGatewayMac,
+                activeProfile.GatewayAddress,
+                client.Value,
+                client.Key);
+            SendArpPacket(controllerFrames.ClientToController);
+            SendArpPacket(controllerFrames.GatewayToController);
+        }
+        catch (Exception exception) when (
+            controlling &&
+            !restoring &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            EngineDiagnostics.Write(
+                "ARP interception send failed for one device; restoring its normal path",
+                new InvalidOperationException(
+                    $"Device {TrafficPolicy.NormalizeMac(client.Value.ToString())}; " +
+                    $"IP {client.Key}; targets {targets}.",
+                    exception));
+            try
+            {
+                SendRestoreFrames(client, activeProfile, activeGatewayMac);
+                interceptedClients.TryRemove(interceptionKey, out _);
+            }
+            catch (Exception restoreException)
+            {
+                EngineDiagnostics.Write(
+                    "The device remains in the ARP recovery ledger after an interception-send failure",
+                    new InvalidOperationException(
+                        $"Device IP {client.Key}; ARP restoration will be retried during shutdown.",
+                        restoreException));
+            }
+
+            RaiseStatus(
+                $"Could not apply ARP control to device {client.Key}. Its normal path was restored where possible; other devices remain active.");
+        }
     }
 
     private async Task ApplyInterceptionTransitionAsync(
@@ -1433,7 +1482,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 activeGatewayMac,
                 request.SenderIp,
                 requestingClient);
-            SendArpPacket(frames.ToClient);
+            try
+            {
+                SendArpPacket(frames.ToClient);
+            }
+            catch (Exception exception) when (
+                exception is not OutOfMemoryException &&
+                exception is not AccessViolationException)
+            {
+                EngineDiagnostics.Write("Could not answer one client ARP request", exception);
+            }
+
             return;
         }
 
@@ -1452,7 +1511,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 activeGatewayMac,
                 request.TargetIp,
                 requestedClient);
-            SendArpPacket(frames.ToGateway);
+            try
+            {
+                SendArpPacket(frames.ToGateway);
+            }
+            catch (Exception exception) when (
+                exception is not OutOfMemoryException &&
+                exception is not AccessViolationException)
+            {
+                EngineDiagnostics.Write("Could not answer one gateway ARP request", exception);
+            }
         }
     }
 
