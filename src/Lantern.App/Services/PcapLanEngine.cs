@@ -1306,11 +1306,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             }
 
             SendRestoreFrames(client, activeProfile, activeGatewayMac);
-            if (transition.Poison == InterceptionTargets.None)
-            {
-                interceptedClients.TryRemove(client.Key.ToString(), out _);
-            }
-            else
+            if (transition.Poison != InterceptionTargets.None)
             {
                 PoisonClient(client, transition.Poison);
             }
@@ -1319,6 +1315,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
             {
                 await Task.Delay(40);
             }
+        }
+
+        // Keep the peer in the restoration ledger until all corrective ARP
+        // announcements have been sent successfully.
+        if (transition.Poison == InterceptionTargets.None)
+        {
+            interceptedClients.TryRemove(client.Key.ToString(), out _);
         }
     }
 
