@@ -16,13 +16,15 @@ public sealed class PcapCaptureConfigurationTests
     }
 
     [Fact]
-    public void CreateForForwarding_UsesImmediatePacketDelivery()
+    public void Forwarding_UsesSmallBufferedBatchesForThroughput()
     {
         var configuration = PcapCaptureConfiguration.CreateForForwarding();
 
         Assert.Equal(DeviceModes.None, configuration.Mode);
-        Assert.True(configuration.Immediate);
+        Assert.Equal(false, configuration.Immediate);
         Assert.InRange(configuration.ReadTimeout, 0, 1);
-        Assert.Equal(0, configuration.MinToCopy);
+        Assert.Equal(16 * 1024, configuration.MinToCopy);
+        Assert.Equal(16 * 1024 * 1024, configuration.BufferSize);
+        Assert.Equal(16 * 1024 * 1024, configuration.KernelBufferSize);
     }
 }

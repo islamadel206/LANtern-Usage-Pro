@@ -6,6 +6,38 @@ public static class Ipv4FrameNormalizer
     private const ushort VlanEtherType = 0x8100;
     private const byte TcpProtocol = 6;
 
+    /// <summary>
+    /// Normalizes a frame whose byte array is owned by the caller. Canonical,
+    /// MTU-sized Ethernet/IPv4 frames can be forwarded without a second copy.
+    /// Oversized or padded frames still use the copying/segmentation path.
+    /// </summary>
+    public static IReadOnlyList<byte[]> NormalizeOwned(
+        byte[] frame,
+        int ipMtu = 1_500)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        if (ipMtu is < 576 or > ushort.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ipMtu));
+        }
+
+        if (TryGetIpv4Offset(frame, out var ipv4Offset) &&
+            frame.Length >= ipv4Offset + 20)
+        {
+            var headerLength = (frame[ipv4Offset] & 0x0f) * 4;
+            var totalLength = ReadUInt16(frame, ipv4Offset + 2);
+            if (headerLength >= 20 &&
+                totalLength >= headerLength &&
+                totalLength <= ipMtu &&
+                frame.Length == ipv4Offset + totalLength)
+            {
+                return [frame];
+            }
+        }
+
+        return Normalize(frame.AsSpan(), ipMtu);
+    }
+
     public static IReadOnlyList<byte[]> Normalize(
         ReadOnlySpan<byte> frame,
         int ipMtu = 1_500)

@@ -4,21 +4,27 @@ namespace Lantern.App.Services;
 
 public static class PcapCaptureConfiguration
 {
+    private const int ForwardingMinimumCopyBytes = 16 * 1024;
+
     public static DeviceConfiguration CreateForArpDiscovery() =>
-        Create(DeviceModes.Promiscuous);
+        Create(DeviceModes.Promiscuous, immediate: true, minimumCopyBytes: 0);
 
     public static DeviceConfiguration CreateForForwarding() =>
-        Create(DeviceModes.None);
+        Create(DeviceModes.None, immediate: false, minimumCopyBytes: ForwardingMinimumCopyBytes);
 
-    private static DeviceConfiguration Create(DeviceModes mode) =>
+    private static DeviceConfiguration Create(
+        DeviceModes mode,
+        bool immediate,
+        int minimumCopyBytes) =>
         new()
         {
             Mode = mode,
+            // Keep the polling timeout short so low-volume traffic remains responsive.
             ReadTimeout = 1,
             Snaplen = 65_536,
-            BufferSize = 8 * 1024 * 1024,
-            KernelBufferSize = 8 * 1024 * 1024,
-            MinToCopy = 0,
-            Immediate = true,
+            BufferSize = 16 * 1024 * 1024,
+            KernelBufferSize = 16 * 1024 * 1024,
+            MinToCopy = minimumCopyBytes,
+            Immediate = immediate,
         };
 }

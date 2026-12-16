@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\SentryLAN.ico</ApplicationIcon>
     <AssemblyName>SentryLAN Control</AssemblyName>
     <RootNamespace>Lantern.App</RootNamespace>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <Product>SentryLAN Control</Product>
     <Description>Fast, router-independent local network monitoring and bandwidth control for Windows.</Description>
     <Authors>SentryLAN</Authors>

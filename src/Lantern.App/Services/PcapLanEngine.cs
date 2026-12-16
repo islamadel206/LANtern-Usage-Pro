@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
@@ -132,8 +133,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 captureDevice.Interface ??
                 throw new InvalidOperationException("The capture adapter has no interface."));
             forwardingDevice.Open(PcapCaptureConfiguration.CreateForForwarding());
-            forwardingDevice.Filter = "ip";
+            var forwardingFilter = ForwardingCaptureFilter.ForAdapter(adapter.LocalMac);
+            forwardingDevice.Filter = forwardingFilter;
             DriverName = captureDevice.Description ?? captureDevice.Name;
+            EngineDiagnostics.WriteMessage(
+                "Forwarding configuration",
+                $"Adapter: {DriverName}{Environment.NewLine}" +
+                $"MAC: {adapter.LocalMac}{Environment.NewLine}" +
+                $"Capture filter: {forwardingFilter}{Environment.NewLine}" +
+                $"Native Npcap send queue available: {SendQueue.IsHardwareAccelerated}{Environment.NewLine}" +
+                $"Send batch threshold: {ForwardingBatchPolicy.FlushAtBytes} bytes; " +
+                $"maximum batch age: {ForwardingBatchPolicy.MaximumQueueAge.TotalMilliseconds:0.##} ms.");
             RaiseStatus($"Resolving gateway {adapter.GatewayAddress}…");
 
             SendArpPacket(
@@ -190,6 +200,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
         catch (Exception exception)
         {
+            EngineDiagnostics.Write("LAN control startup failed", exception);
             var forwardingFailure = backgroundFailure;
             Interlocked.CompareExchange(
                 ref backgroundFailure,
@@ -508,7 +519,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void OnArpPacketArrival(object sender, PacketCapture capture)
     {
-        if (EthernetFrameCodec.TryParseArp(capture.Data, out var arp))
+        if (capture.Data is { Length: >= 42 } arpData && EthernetFrameCodec.TryParseArp(arpData, out var arp))
         {
             ObserveArp(arp);
         }
@@ -523,9 +534,36 @@ public sealed class PcapLanEngine : IAsyncDisposable
             var activeDevice = forwardingDevice ??
                 throw new InvalidOperationException("The forwarding adapter is not open.");
             var startupReported = false;
+            var consecutiveInvalidReads = 0;
             while (!cancellationToken.IsCancellationRequested)
             {
-                var status = activeDevice.GetNextPacket(out var capture);
+                GetPacketStatus status;
+                PacketCapture capture;
+                try
+                {
+                    status = activeDevice.GetNextPacket(out capture);
+                    consecutiveInvalidReads = 0;
+                }
+                catch (NullReferenceException exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    consecutiveInvalidReads++;
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write(
+                        "Npcap GetNextPacket returned invalid native packet metadata",
+                        exception);
+
+                    if (consecutiveInvalidReads >= 3)
+                    {
+                        throw new InvalidOperationException(
+                            "Npcap returned invalid packet metadata three times in a row. " +
+                            "LAN control is stopping to restore normal network traffic.",
+                            exception);
+                    }
+
+                    Thread.Yield();
+                    continue;
+                }
+
                 if (!startupReported)
                 {
                     ForwarderStartupPolicy.ObserveFirstRead(
@@ -552,12 +590,46 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     continue;
                 }
 
-                ProcessForwardingFrame(capture.Data);
+                // Npcap can report a PacketRead status without a usable payload
+                // on some wireless-driver edge cases. Ignore that single record
+                // instead of terminating the entire control session.
+                ReadOnlySpan<byte> frameData;
+                try
+                {
+                    frameData = capture.Data;
+                }
+                catch (NullReferenceException exception)
+                {
+                    consecutiveInvalidReads++;
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write("Npcap could not expose the captured frame buffer", exception);
+                    if (consecutiveInvalidReads >= 3)
+                    {
+                        throw new InvalidOperationException(
+                            "Npcap returned invalid capture buffers three times in a row. " +
+                            "LAN control is stopping to restore normal network traffic.",
+                            exception);
+                    }
+
+                    continue;
+                }
+
+                if (frameData.Length < 14)
+                {
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write(
+                        "Npcap returned an empty or truncated frame",
+                        new InvalidDataException($"PacketRead returned {frameData.Length} bytes."));
+                    continue;
+                }
+
+                ProcessForwardingFrame(frameData);
                 FlushForwardingQueueIfDue();
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            EngineDiagnostics.Write("Forwarding capture loop failed", exception);
             forwarderStarted.TrySetException(exception);
             HandleBackgroundFailure("Forwarding failed", exception);
         }
@@ -576,11 +648,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
         if (DhcpHostNameParser.TryParse(bytes, out var dhcpHost))
         {
             registry.SetHostName(dhcpHost.MacAddress, dhcpHost.HostName);
-            DeviceIdentityLearned?.Invoke(
-                this,
-                new DeviceIdentityLearnedEventArgs(
-                    dhcpHost.MacAddress,
-                    dhcpHost.HostName));
+            PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(
+                dhcpHost.MacAddress,
+                dhcpHost.HostName));
         }
 
         var result = frameRouter.Route(bytes);
@@ -588,13 +658,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
             result.ClientMac is not null &&
             result.Observation is { } observation)
         {
-            DeviceDomainObserved?.Invoke(
-                this,
-                new DeviceDomainObservedEventArgs(
-                    result.ClientMac,
-                    observation,
-                    DateTimeOffset.UtcNow,
-                    result.BlockedByDomain));
+            PublishDeviceDomainObserved(new DeviceDomainObservedEventArgs(
+                result.ClientMac,
+                observation,
+                DateTimeOffset.UtcNow,
+                result.BlockedByDomain));
         }
 
         if (result.Action == FrameAction.Forward &&
@@ -762,9 +830,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 registry.SetHostName(mac, acceptedName);
                 if (isNewClaim)
                 {
-                    DeviceIdentityLearned?.Invoke(
-                        this,
-                        new DeviceIdentityLearnedEventArgs(mac, acceptedName));
+                    PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(mac, acceptedName));
                 }
 
                 return;
@@ -865,9 +931,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         registry.Observe(ipv4.Source, ipv4.SourceMac, now, visibleName);
         if (uniqueIdentity && isNewClaim)
         {
-            DeviceIdentityLearned?.Invoke(
-                this,
-                new DeviceIdentityLearnedEventArgs(ipv4.SourceMac, acceptedName));
+            PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(ipv4.SourceMac, acceptedName));
         }
     }
 
@@ -1392,6 +1456,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void HandleBackgroundFailure(string source, Exception exception)
     {
+        EngineDiagnostics.Write(source, exception);
         var failure = $"{source}: {exception.Message}";
         Interlocked.CompareExchange(ref backgroundFailure, failure, null);
         RaiseStatus($"{failure}; restoring the network.");
@@ -1399,16 +1464,59 @@ public sealed class PcapLanEngine : IAsyncDisposable
         _ = Task.Run(StopAsync);
     }
 
-    private void RaiseStatus(string message) => StatusChanged?.Invoke(this, message);
+    private void PublishDeviceIdentityLearned(DeviceIdentityLearnedEventArgs eventArgs)
+    {
+        try
+        {
+            DeviceIdentityLearned?.Invoke(this, eventArgs);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Device identity notification handler failed", exception);
+        }
+    }
+
+    private void PublishDeviceDomainObserved(DeviceDomainObservedEventArgs eventArgs)
+    {
+        try
+        {
+            DeviceDomainObserved?.Invoke(this, eventArgs);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Domain activity notification handler failed", exception);
+        }
+    }
+
+    private void RaiseStatus(string message)
+    {
+        try
+        {
+            StatusChanged?.Invoke(this, message);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Status notification handler failed", exception);
+        }
+    }
 
     private void RaiseStateChanged(
         bool isRunning,
         string statusMessage,
-        string? failureMessage = null) =>
-        StateChanged?.Invoke(
-            this,
-            new PcapEngineStateChangedEventArgs(
-                isRunning,
-                statusMessage,
-                failureMessage));
+        string? failureMessage = null)
+    {
+        try
+        {
+            StateChanged?.Invoke(
+                this,
+                new PcapEngineStateChangedEventArgs(
+                    isRunning,
+                    statusMessage,
+                    failureMessage));
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Engine state notification handler failed", exception);
+        }
+    }
 }

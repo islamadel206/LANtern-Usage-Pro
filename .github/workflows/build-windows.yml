@@ -2,7 +2,7 @@ name: SentryLAN Control - Windows build and security checks
 
 on:
   push:
-    branches: [ main, 'fix/v0.4.1-pacing-tests' ]
+    branches: [ main, 'fix/v0.4.2-forwarding-stability' ]
     paths:
       - 'LANtern-Control-with-usage-quotas-source-v2.zip'
       - '.github/workflows/build-windows.yml'
@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sentrylan-windows-build-v041
+  group: sentrylan-windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
