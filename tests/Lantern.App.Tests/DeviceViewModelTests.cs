@@ -603,7 +603,7 @@ public sealed class DeviceViewModelTests
     }
 
     [Fact]
-    public void SpeedLimitMegabytesPerSecond_ConvertsToPersistedKilobytesAndZeroIsUnlimited()
+    public void SpeedLimitMegabitsPerSecond_ConvertsToPersistedKilobytesAndZeroIsUnlimited()
     {
         var now = DateTimeOffset.Parse("2026-07-31T00:00:00Z");
         var snapshot = new DeviceSnapshot(
@@ -617,19 +617,21 @@ public sealed class DeviceViewModelTests
         var viewModel = new DeviceViewModel(_ => Task.CompletedTask);
         viewModel.Initialize(snapshot, new DevicePreferences(), false, "Online");
 
-        Assert.Equal(0, viewModel.DownloadLimitMegabytesPerSecond);
-        Assert.Equal(0, viewModel.UploadLimitMegabytesPerSecond);
+        Assert.Equal(0, viewModel.DownloadLimitMegabitsPerSecond);
+        Assert.Equal(0, viewModel.UploadLimitMegabitsPerSecond);
+        Assert.Equal("Mbps", viewModel.DownloadLimitUnit);
+        Assert.Equal("Mbps", viewModel.UploadLimitUnit);
 
-        viewModel.DownloadLimitMegabytesPerSecond = 1.5;
-        viewModel.UploadLimitMegabytesPerSecond = 0.75;
+        viewModel.DownloadLimitMegabitsPerSecond = 1.6;
+        viewModel.UploadLimitMegabitsPerSecond = 0.8;
 
-        Assert.Equal(1_500, viewModel.DownloadLimit);
-        Assert.Equal(750, viewModel.UploadLimit);
-        Assert.Equal(1.5, viewModel.DownloadLimitMegabytesPerSecond);
-        Assert.Equal(0.75, viewModel.UploadLimitMegabytesPerSecond);
+        Assert.Equal(200, viewModel.DownloadLimit);
+        Assert.Equal(100, viewModel.UploadLimit);
+        Assert.Equal(1.6, viewModel.DownloadLimitMegabitsPerSecond);
+        Assert.Equal(0.8, viewModel.UploadLimitMegabitsPerSecond);
 
-        viewModel.DownloadLimitMegabytesPerSecond = 0;
-        viewModel.UploadLimitMegabytesPerSecond = 0;
+        viewModel.DownloadLimitMegabitsPerSecond = 0;
+        viewModel.UploadLimitMegabitsPerSecond = 0;
         Assert.Equal(0, viewModel.DownloadLimit);
         Assert.Equal(0, viewModel.UploadLimit);
     }
