@@ -534,9 +534,36 @@ public sealed class PcapLanEngine : IAsyncDisposable
             var activeDevice = forwardingDevice ??
                 throw new InvalidOperationException("The forwarding adapter is not open.");
             var startupReported = false;
+            var consecutiveInvalidReads = 0;
             while (!cancellationToken.IsCancellationRequested)
             {
-                var status = activeDevice.GetNextPacket(out var capture);
+                GetPacketStatus status;
+                PacketCapture capture;
+                try
+                {
+                    status = activeDevice.GetNextPacket(out capture);
+                    consecutiveInvalidReads = 0;
+                }
+                catch (NullReferenceException exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    consecutiveInvalidReads++;
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write(
+                        "Npcap GetNextPacket returned invalid native packet metadata",
+                        exception);
+
+                    if (consecutiveInvalidReads >= 3)
+                    {
+                        throw new InvalidOperationException(
+                            "Npcap returned invalid packet metadata three times in a row. " +
+                            "LAN control is stopping to restore normal network traffic.",
+                            exception);
+                    }
+
+                    Thread.Yield();
+                    continue;
+                }
+
                 if (!startupReported)
                 {
                     ForwarderStartupPolicy.ObserveFirstRead(
