@@ -97,6 +97,7 @@ public sealed class DeviceViewModelTests
                         "SidebarVersionText",
                         "BrandLogo",
                         "OverviewNavButton",
+                        "DeviceControlNavButton",
                         "ActivityNavButton",
                         "DomainRulesNavButton",
                         "AdapterStrip",
@@ -128,7 +129,7 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.3.4", sidebarVersion.Text);
+                    Assert.Equal("v0.3.5", sidebarVersion.Text);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));
@@ -190,9 +191,12 @@ public sealed class DeviceViewModelTests
                         window.FindName("WebsiteActivitySection"));
                     var domainRulesSection = Assert.IsType<Border>(
                         window.FindName("DomainRulesSection"));
+                    var deviceSection = Assert.IsType<Border>(
+                        window.FindName("DeviceSection"));
                     Assert.Equal(Visibility.Visible, overviewSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, domainRulesSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
 
                     var activityNav = Assert.IsType<Button>(window.FindName("ActivityNavButton"));
                     activityNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -204,12 +208,25 @@ public sealed class DeviceViewModelTests
                     Assert.Equal(Visibility.Visible, overviewSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
 
+                    var deviceControlNav = Assert.IsType<Button>(
+                        window.FindName("DeviceControlNavButton"));
+                    deviceControlNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(Visibility.Collapsed, overviewSection.Visibility);
+                    Assert.Equal(Visibility.Visible, deviceSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, domainRulesSection.Visibility);
+
+                    overviewNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(Visibility.Visible, overviewSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
+
                     var domainRulesNav = Assert.IsType<Button>(
                         window.FindName("DomainRulesNavButton"));
                     domainRulesNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Collapsed, overviewSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
                     Assert.Equal(Visibility.Visible, domainRulesSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
 
                     var presetSelector = Assert.IsType<ComboBox>(
                         window.FindName("DomainPresetSelector"));
@@ -252,7 +269,10 @@ public sealed class DeviceViewModelTests
                         chart.ClipToBounds,
                         "The traffic chart must clip strokes and markers inside its own drawing surface.");
                     var deviceGrid = Assert.IsType<DataGrid>(window.FindName("DeviceGrid"));
-                    Assert.Equal(68, deviceGrid.RowHeight);
+                    Assert.Equal(76, deviceGrid.RowHeight);
+                    Assert.Equal(
+                        ScrollBarVisibility.Auto,
+                        ScrollViewer.GetHorizontalScrollBarVisibility(deviceGrid));
                     var deviceColumn = Assert.IsType<DataGridTemplateColumn>(deviceGrid.Columns[0]);
                     var deviceIdentity = Assert.IsType<Grid>(deviceColumn.CellTemplate!.LoadContent());
                     Assert.Equal(new GridLength(36), deviceIdentity.ColumnDefinitions[0].Width);
@@ -284,6 +304,8 @@ public sealed class DeviceViewModelTests
                     Assert.DoesNotContain("Text=\"1 sec live\"", xaml, StringComparison.Ordinal);
                     Assert.DoesNotContain("1 second samples", xaml, StringComparison.Ordinal);
                     Assert.Contains("ItemsSource=\"{Binding DomainPresetRules}\"", xaml, StringComparison.Ordinal);
+                    Assert.Contains("Text=\"Device control\"", xaml, StringComparison.Ordinal);
+                    Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Auto\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("Text=\"{Binding PresetName}\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("ItemsSource=\"{Binding Domains}\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("IsExpanded=\"{Binding IsExpanded, Mode=TwoWay}\"", xaml, StringComparison.Ordinal);
@@ -296,8 +318,22 @@ public sealed class DeviceViewModelTests
                         96,
                         System.Windows.Media.PixelFormats.Pbgra32);
                     emptyChartBitmap.Render(chart);
+                    var stepperStyle = Assert.IsType<Style>(
+                        window.FindResource("LimitStepButtonStyle"));
+                    var arrowForeground = Assert.IsType<SolidColorBrush>(
+                        Assert.Single(
+                            stepperStyle.Setters.OfType<Setter>(),
+                            setter => setter.Property == Control.ForegroundProperty).Value);
+                    var arrowBackground = Assert.IsType<SolidColorBrush>(
+                        Assert.Single(
+                            stepperStyle.Setters.OfType<Setter>(),
+                            setter => setter.Property == Control.BackgroundProperty).Value);
+                    Assert.True(
+                        ContrastRatio(arrowForeground.Color, arrowBackground.Color) >= 7,
+                        "The embedded increase/decrease arrows must remain high-contrast on their button fill.");
+
                     var grid = deviceGrid;
-                    foreach (var header in new[] { "DOWN LIMIT", "UP LIMIT" })
+                    foreach (var header in new[] { "DOWNLOAD LIMIT", "UPLOAD LIMIT" })
                     {
                         var column = Assert.IsType<DataGridTemplateColumn>(
                             Assert.Single(grid.Columns, candidate => Equals(candidate.Header, header)));
@@ -330,7 +366,8 @@ public sealed class DeviceViewModelTests
                         Assert.Equal(90, increase.Interval);
                         var stepperSurface = Assert.IsType<Border>(
                             templateRoot.FindName("LimitStepperSurface"));
-                        Assert.Equal(22, stepperSurface.Width);
+                        Assert.Equal(30, stepperSurface.Width);
+                        Assert.True(column.MinWidth >= 190);
                     }
 
                     var usageCards = Assert.IsType<ItemsControl>(window.FindName("UsageCards"));
