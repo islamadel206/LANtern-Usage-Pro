@@ -50,6 +50,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private long forwardingQueueStartedAt;
     private readonly object forwardingQueueSync = new();
     private readonly ForwardingPacer forwardingPacer = new();
+    private readonly ConcurrentDictionary<string, KeyValuePair<IPAddress, PhysicalAddress>>
+        interceptedClients = new(StringComparer.OrdinalIgnoreCase);
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -101,6 +103,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         await NpfDriverService.EnsureAvailableAsync(cancellationToken);
         profile = adapter;
         clientMappings.BeginAdapter(adapter.Id);
+        interceptedClients.Clear();
         resolvedNameClaims.Reset(rejectedResolvedNames);
         resolvingNames.Clear();
         registry.BeginSession();
@@ -486,31 +489,125 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
     }
 
-    public async Task ApplyRuleAsync(string macAddress, TrafficRule rule)
+    public Task ApplyRuleAsync(string macAddress, TrafficRule rule)
     {
-        var clients = clientMappings.Mappings;
-        var previousTargets = policy.GetInterceptionTargets(macAddress);
         var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
-        policy.SetRule(normalizedMac, rule.Normalize());
-        // Pending packets were scheduled with the previous cap. Drop only this
-        // device's stale queue so the new rule takes effect immediately.
-        forwardingPacer.ClearDevice(normalizedMac);
-        var currentTargets = policy.GetInterceptionTargets(macAddress);
-        if (controlling)
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetRule(normalizedMac, rule.Normalize()),
+            clearPendingFrames: true);
+    }
+
+    public Task ApplyQuotaAsync(string macAddress, Lantern.Core.Usage.QuotaRule rule)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetQuota(normalizedMac, rule));
+    }
+
+    public Task ApplyBlockedDomainsAsync(string macAddress, IEnumerable<string> domains)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        var snapshot = domains?.ToArray() ??
+            throw new ArgumentNullException(nameof(domains));
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetBlockedDomains(normalizedMac, snapshot));
+    }
+
+    public async Task SetTrackAllDeviceUsageAsync(bool enabled)
+    {
+        var clients = clientMappings.Mappings.ToArray();
+        var previous = clients.ToDictionary(
+            pair => pair.Key,
+            pair => policy.GetInterceptionTargets(pair.Value.ToString()));
+        var previousSetting = policy.TrackAllDeviceUsage;
+        if (previousSetting == enabled)
+        {
+            return;
+        }
+
+        policy.TrackAllDeviceUsage = enabled;
+        if (!controlling)
+        {
+            return;
+        }
+
+        try
         {
             foreach (var client in clients)
             {
-                if (string.Equals(
-                        TrafficPolicy.NormalizeMac(client.Value.ToString()),
-                        normalizedMac,
-                        StringComparison.Ordinal))
+                var oldTargets = previous[client.Key];
+                var newTargets = policy.GetInterceptionTargets(client.Value.ToString());
+                if (oldTargets != newTargets)
                 {
                     await ApplyInterceptionTransitionAsync(
                         client,
-                        InterceptionTransition.Between(previousTargets, currentTargets));
-                    break;
+                        InterceptionTransition.Between(oldTargets, newTargets));
                 }
             }
+        }
+        catch
+        {
+            policy.TrackAllDeviceUsage = previousSetting;
+            foreach (var client in clients)
+            {
+                var oldTargets = previous[client.Key];
+                var newTargets = policy.GetInterceptionTargets(client.Value.ToString());
+                if (oldTargets != newTargets)
+                {
+                    try
+                    {
+                        await ApplyInterceptionTransitionAsync(
+                            client,
+                            InterceptionTransition.Between(oldTargets, newTargets));
+                    }
+                    catch (Exception exception)
+                    {
+                        EngineDiagnostics.Write(
+                            "Could not roll back a whole-network interception transition",
+                            exception);
+                    }
+                }
+            }
+
+            throw;
+        }
+    }
+
+    private async Task ApplyDevicePolicyChangeAsync(
+        string normalizedMac,
+        Action applyChange,
+        bool clearPendingFrames = false)
+    {
+        ArgumentNullException.ThrowIfNull(applyChange);
+        var clients = clientMappings.Mappings
+            .Where(pair => string.Equals(
+                TrafficPolicy.NormalizeMac(pair.Value.ToString()),
+                normalizedMac,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var previousTargets = policy.GetInterceptionTargets(normalizedMac);
+        applyChange();
+        if (clearPendingFrames)
+        {
+            // Pending packets were scheduled with the previous cap. Drop only
+            // this device's stale queue so the new rule takes effect immediately.
+            forwardingPacer.ClearDevice(normalizedMac);
+        }
+
+        var currentTargets = policy.GetInterceptionTargets(normalizedMac);
+        if (!controlling || previousTargets == currentTargets)
+        {
+            return;
+        }
+
+        foreach (var client in clients)
+        {
+            await ApplyInterceptionTransitionAsync(
+                client,
+                InterceptionTransition.Between(previousTargets, currentTargets));
         }
     }
 
@@ -1094,11 +1191,12 @@ public sealed class PcapLanEngine : IAsyncDisposable
             RaiseStatus($"Forwarding queue could not be fully drained before restore: {exception.Message}");
         }
 
-        var clients = clientMappings.Mappings;
+        var clients = interceptedClients.Values.ToArray();
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
-        if (activeProfile is null || activeGatewayMac is null)
+        if (activeProfile is null || activeGatewayMac is null || clients.Length == 0)
         {
+            interceptedClients.Clear();
             return;
         }
 
@@ -1111,6 +1209,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
             await Task.Delay(120);
         }
+
+        interceptedClients.Clear();
     }
 
     private void PoisonClient(KeyValuePair<IPAddress, PhysicalAddress> client)
@@ -1124,12 +1224,21 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
-        if (!controlling || restoring || targets == InterceptionTargets.None ||
-            activeProfile is null || activeGatewayMac is null)
+        var interceptionKey = client.Key.ToString();
+        if (targets == InterceptionTargets.None)
+        {
+            interceptedClients.TryRemove(interceptionKey, out _);
+            return;
+        }
+
+        if (!controlling || restoring || activeProfile is null || activeGatewayMac is null)
         {
             return;
         }
 
+        // Record the exact peers we redirected. Stop must never send corrective
+        // ARP announcements to unrelated devices that were not intercepted.
+        interceptedClients[interceptionKey] = client;
         var frames = ArpInterceptionFrames.BuildPoison(
             activeProfile.LocalMac,
             activeProfile.GatewayAddress,
