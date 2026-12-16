@@ -46,6 +46,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private long droppedPacketCount;
     private SendQueue? forwardingSendQueue;
     private long forwardingQueueStartedAt;
+    private readonly object forwardingQueueSync = new();
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -552,7 +553,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void ProcessForwardingFrame(ReadOnlySpan<byte> bytes)
     {
-        if (!controlling || frameRouter is null)
+        if (!controlling || restoring || frameRouter is null)
         {
             return;
         }
@@ -1115,6 +1116,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void SendForwardingPacket(byte[] bytes)
     {
+        if (restoring)
+        {
+            return;
+        }
+
         // Some Wi-Fi drivers allow a second Npcap handle to capture but reject
         // packet injection through it with ERROR_BAD_UNIT (20). The ARP handle
         // has already proven that it can inject on this adapter.
@@ -1126,29 +1132,37 @@ public sealed class PcapLanEngine : IAsyncDisposable
             return;
         }
 
-        forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
-        for (var index = 0; index < frames.Count; index++)
+        lock (forwardingQueueSync)
         {
-            var frame = frames[index];
-            if (!forwardingSendQueue.Add(frame))
+            if (restoring)
             {
-                FlushForwardingQueue();
-                forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+                return;
+            }
+
+            forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+            for (var index = 0; index < frames.Count; index++)
+            {
+                var frame = frames[index];
                 if (!forwardingSendQueue.Add(frame))
                 {
-                    throw new InvalidOperationException(
-                        $"Npcap send queue cannot fit a {frame.Length}-byte frame.");
+                    FlushForwardingQueueCore();
+                    forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+                    if (!forwardingSendQueue.Add(frame))
+                    {
+                        throw new InvalidOperationException(
+                            $"Npcap send queue cannot fit a {frame.Length}-byte frame.");
+                    }
                 }
-            }
 
-            if (forwardingQueueStartedAt == 0)
-            {
-                forwardingQueueStartedAt = Stopwatch.GetTimestamp();
-            }
+                if (forwardingQueueStartedAt == 0)
+                {
+                    forwardingQueueStartedAt = Stopwatch.GetTimestamp();
+                }
 
-            if (forwardingSendQueue.CurrentLength >= ForwardingBatchPolicy.FlushAtBytes)
-            {
-                FlushForwardingQueue();
+                if (forwardingSendQueue.CurrentLength >= ForwardingBatchPolicy.FlushAtBytes)
+                {
+                    FlushForwardingQueueCore();
+                }
             }
         }
     }
@@ -1160,11 +1174,21 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         for (var index = 0; index < frames.Count; index++)
         {
+            if (restoring)
+            {
+                return;
+            }
+
             var frame = frames[index];
             try
             {
                 lock (arpSendSync)
                 {
+                    if (restoring)
+                    {
+                        return;
+                    }
+
                     activeDevice.SendPacket(frame);
                 }
             }
@@ -1182,20 +1206,31 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void FlushForwardingQueueIfDue()
     {
-        var queue = forwardingSendQueue;
-        if (queue is null || queue.CurrentLength == 0 || forwardingQueueStartedAt == 0)
+        lock (forwardingQueueSync)
         {
-            return;
-        }
+            var queue = forwardingSendQueue;
+            if (queue is null || queue.CurrentLength == 0 || forwardingQueueStartedAt == 0)
+            {
+                return;
+            }
 
-        var age = Stopwatch.GetElapsedTime(forwardingQueueStartedAt);
-        if (ForwardingBatchPolicy.ShouldFlush(queue.CurrentLength, age))
-        {
-            FlushForwardingQueue();
+            var age = Stopwatch.GetElapsedTime(forwardingQueueStartedAt);
+            if (ForwardingBatchPolicy.ShouldFlush(queue.CurrentLength, age))
+            {
+                FlushForwardingQueueCore();
+            }
         }
     }
 
     private void FlushForwardingQueue()
+    {
+        lock (forwardingQueueSync)
+        {
+            FlushForwardingQueueCore();
+        }
+    }
+
+    private void FlushForwardingQueueCore()
     {
         var queue = forwardingSendQueue;
         if (queue is null || queue.CurrentLength == 0)
@@ -1230,9 +1265,12 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void DisposeForwardingQueue()
     {
-        forwardingSendQueue?.Dispose();
-        forwardingSendQueue = null;
-        forwardingQueueStartedAt = 0;
+        lock (forwardingQueueSync)
+        {
+            forwardingSendQueue?.Dispose();
+            forwardingSendQueue = null;
+            forwardingQueueStartedAt = 0;
+        }
     }
 
     private async Task AwaitBackgroundTaskAsync()
