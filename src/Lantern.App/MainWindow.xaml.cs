@@ -1224,12 +1224,14 @@ public partial class MainWindow : Window
             await Dispatcher.InvokeAsync(
                 () =>
                 {
+                    var downloadCap = FormatSpeedCap(rule.DownloadKiloBytesPerSecond);
+                    var uploadCap = FormatSpeedCap(rule.UploadKiloBytesPerSecond);
                     DetailStatusText.Text =
                         aliasChanged && !ruleChanged
                             ? $"Device renamed to {device.DisplayName}."
                             : engine.IsRunning
-                            ? $"Rule applied to {device.DisplayName}."
-                            : $"Rule saved for {device.DisplayName}; it activates when control starts.";
+                                ? $"Applied to {device.DisplayName}: download {downloadCap}, upload {uploadCap}."
+                                : $"Saved for {device.DisplayName}: download {downloadCap}, upload {uploadCap}. Starts when control starts.";
                     RefreshDashboardSummary(addTrafficSample: false);
                 });
         }
@@ -1239,6 +1241,11 @@ public partial class MainWindow : Window
             await Dispatcher.InvokeAsync(() => DetailStatusText.Text = exception.Message);
         }
     }
+
+    private static string FormatSpeedCap(int kiloBytesPerSecond) =>
+        kiloBytesPerSecond <= 0
+            ? "unlimited"
+            : $"{kiloBytesPerSecond / 1_000D:0.###} MB/s";
 
     private void ApplyAllSavedRules()
     {
