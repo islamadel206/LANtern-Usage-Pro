@@ -18,6 +18,28 @@ public sealed class Ipv4FrameNormalizerTests
     }
 
     [Fact]
+    public void NormalizeOwned_ReusesCanonicalMtuSizedFrame()
+    {
+        var captured = BuildTcpFrame(payloadLength: 128, sequence: 0x01020304);
+
+        var normalized = Ipv4FrameNormalizer.NormalizeOwned(captured);
+
+        var frame = Assert.Single(normalized);
+        Assert.Same(captured, frame);
+    }
+
+    [Fact]
+    public void NormalizeOwned_StillSegmentsOversizedTcpFrames()
+    {
+        var captured = BuildTcpFrame(payloadLength: 3_000, sequence: 0x01020304);
+
+        var normalized = Ipv4FrameNormalizer.NormalizeOwned(captured, ipMtu: 1_500);
+
+        Assert.Equal(3, normalized.Count);
+        Assert.All(normalized, frame => Assert.NotSame(captured, frame));
+    }
+
+    [Fact]
     public void OversizedTcpCapture_IsSplitIntoMtuSizedFrames()
     {
         var captured = BuildTcpFrame(payloadLength: 3_000, sequence: 0x01020304);
