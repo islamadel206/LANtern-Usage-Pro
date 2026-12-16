@@ -657,7 +657,6 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     if (controlling && !restoring)
                     {
                         SendForwardingPacket(bytes);
-                        Interlocked.Increment(ref forwardedPacketCount);
                     }
                 },
                 () => restoring || !controlling,
