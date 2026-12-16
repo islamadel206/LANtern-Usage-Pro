@@ -600,8 +600,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 }
                 catch (NullReferenceException exception)
                 {
+                    consecutiveInvalidReads++;
                     Interlocked.Increment(ref droppedPacketCount);
                     EngineDiagnostics.Write("Npcap could not expose the captured frame buffer", exception);
+                    if (consecutiveInvalidReads >= 3)
+                    {
+                        throw new InvalidOperationException(
+                            "Npcap returned invalid capture buffers three times in a row. " +
+                            "LAN control is stopping to restore normal network traffic.",
+                            exception);
+                    }
+
                     continue;
                 }
 
