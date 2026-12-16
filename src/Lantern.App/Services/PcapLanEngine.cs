@@ -1591,6 +1591,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     if (!queue.Add(frame))
                     {
                         FlushForwardingQueueCore();
+                        if (nativeSendQueueDisabled)
+                        {
+                            SendFramesIndividually(
+                                activeDevice,
+                                bytes.Length,
+                                frames.Skip(index).ToArray());
+                            return;
+                        }
+
                         queue = forwardingSendQueue ??=
                             new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
                         if (!queue.Add(frame))
