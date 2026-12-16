@@ -23,7 +23,7 @@ public sealed class DashboardSummaryTests
         var phone = CreateDevice(
             "0E4F69CCE4F0",
             "192.168.31.213",
-            "POCO-F6",
+            "POCO F6",
             2_000,
             400,
             isProtected: false,
@@ -47,14 +47,14 @@ public sealed class DashboardSummaryTests
         Assert.Equal(2_800, summary.DownloadBytesPerSecond);
         Assert.Equal(500, summary.UploadBytesPerSecond);
         Assert.Equal(1, summary.ActiveRules);
-        Assert.Equal("POCO-F6", summary.TopDeviceName);
+        Assert.Equal("POCO F6", summary.TopDeviceName);
         Assert.Equal(2_000, summary.TopDeviceDownloadBytesPerSecond);
         Assert.Equal(400, summary.TopDeviceUploadBytesPerSecond);
         Assert.Collection(
             summary.DeviceTraffic,
             device =>
             {
-                Assert.Equal("POCO-F6", device.DeviceName);
+                Assert.Equal("POCO F6", device.DeviceName);
                 Assert.Equal(2_000, device.DownloadBytesPerSecond);
                 Assert.Equal(400, device.UploadBytesPerSecond);
             },
@@ -72,7 +72,7 @@ public sealed class DashboardSummaryTests
         var localComputer = CreateDevice(
             "345A6063C052",
             "192.168.31.10",
-            "ISLAM-LAPTOP",
+            "ISLAM LAPTOP",
             12_000,
             4_000,
             isProtected: true,
@@ -81,7 +81,7 @@ public sealed class DashboardSummaryTests
         var phone = CreateDevice(
             "0E4F69CCE4F0",
             "192.168.31.213",
-            "POCO-F6",
+            "POCO F6",
             2_000,
             400,
             isProtected: false,
@@ -92,7 +92,7 @@ public sealed class DashboardSummaryTests
         Assert.Equal(1, summary.ConnectedDevices);
         Assert.Equal(14_000, summary.DownloadBytesPerSecond);
         Assert.Equal(4_400, summary.UploadBytesPerSecond);
-        Assert.Equal("ISLAM-LAPTOP", summary.TopDeviceName);
+        Assert.Equal("ISLAM LAPTOP", summary.TopDeviceName);
         Assert.Equal(2, summary.DeviceTraffic.Count);
     }
 
@@ -117,7 +117,7 @@ public sealed class DashboardSummaryTests
         var phone = CreateDevice(
             "0E4F69CCE4F0",
             "192.168.31.213",
-            "POCO-F6",
+            "POCO F6",
             2_000,
             400,
             isProtected: false,
@@ -129,7 +129,7 @@ public sealed class DashboardSummaryTests
 
         Assert.Equal(timestamp, sample.Timestamp);
         var traffic = Assert.Single(sample.DeviceTraffic!);
-        Assert.Equal("POCO-F6", traffic.DeviceName);
+        Assert.Equal("POCO F6", traffic.DeviceName);
         Assert.Equal(2_000, traffic.DownloadBytesPerSecond);
         Assert.Equal(400, traffic.UploadBytesPerSecond);
         Assert.DoesNotContain(

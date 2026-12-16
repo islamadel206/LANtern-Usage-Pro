@@ -207,7 +207,7 @@ public sealed class LinuxMainWindowTests
             new DeviceSnapshot(
                 PhysicalAddress.Parse("0E4F69CCE4F0"),
                 IPAddress.Parse("192.168.31.213"),
-                "POCO-F6",
+                "POCO F6",
                 now,
                 now,
                 0,
@@ -225,7 +225,7 @@ public sealed class LinuxMainWindowTests
         Assert.NotNull(sync);
         sync.Invoke(window, null);
         var group = Assert.Single(window.DeviceActivityGroups);
-        Assert.Equal("POCO-F6", group.DeviceName);
+        Assert.Equal("POCO F6", group.DeviceName);
         Assert.Equal("No domains yet", group.DomainCountText);
 
         window.Close();
@@ -242,7 +242,7 @@ public sealed class LinuxMainWindowTests
             new DeviceSnapshot(
                 mac,
                 IPAddress.Parse("192.168.31.213"),
-                "POCO-F6",
+                "POCO F6",
                 now,
                 now,
                 0,

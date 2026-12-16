@@ -320,10 +320,14 @@ public sealed class DeviceViewModelTests
                         Assert.Equal(
                             header == "DOWN LIMIT" ? "DownloadLimitUnit" : "UploadLimitUnit",
                             unitBinding.Path.Path);
-                        var increase = Assert.IsType<Button>(templateRoot.FindName("LimitStepUpButton"));
-                        var decrease = Assert.IsType<Button>(templateRoot.FindName("LimitStepDownButton"));
-                        Assert.Equal("▲", increase.Content);
-                        Assert.Equal("▼", decrease.Content);
+                        var increase = Assert.IsType<System.Windows.Controls.Primitives.RepeatButton>(
+                            templateRoot.FindName("LimitStepUpButton"));
+                        var decrease = Assert.IsType<System.Windows.Controls.Primitives.RepeatButton>(
+                            templateRoot.FindName("LimitStepDownButton"));
+                        Assert.Equal("M1,5 L5,1 L9,5", increase.Content);
+                        Assert.Equal("M1,1 L5,5 L9,1", decrease.Content);
+                        Assert.Equal(450, increase.Delay);
+                        Assert.Equal(90, increase.Interval);
                     }
 
                     var now = DateTimeOffset.Parse("2026-08-01T12:00:00Z");
