@@ -1245,7 +1245,7 @@ public partial class MainWindow : Window
     private static string FormatSpeedCap(int kiloBytesPerSecond) =>
         kiloBytesPerSecond <= 0
             ? "unlimited"
-            : $"{kiloBytesPerSecond / 1_000D:0.###} MB/s";
+            : $"{kiloBytesPerSecond / 125D:0.###} Mbps";
 
     private void ApplyAllSavedRules()
     {
