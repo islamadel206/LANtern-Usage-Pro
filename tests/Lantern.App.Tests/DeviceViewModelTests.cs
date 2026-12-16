@@ -337,16 +337,21 @@ public sealed class DeviceViewModelTests
                     var usageTemplate = Assert.IsType<DataTemplate>(usageCards.ItemTemplate);
                     var usageTemplateRoot = Assert.IsAssignableFrom<FrameworkElement>(
                         usageTemplate.LoadContent());
-                    Assert.IsType<TextBox>(usageTemplateRoot.FindName("QuotaGbEditor", usageTemplateRoot));
+                    var quotaPeriods = Assert.IsType<ItemsControl>(
+                        usageTemplateRoot.FindName("QuotaPeriodsList"));
+                    var quotaPeriodTemplate = Assert.IsType<DataTemplate>(quotaPeriods.ItemTemplate);
+                    var quotaPeriodTemplateRoot = Assert.IsAssignableFrom<FrameworkElement>(
+                        quotaPeriodTemplate.LoadContent());
+                    Assert.IsType<TextBox>(quotaPeriodTemplateRoot.FindName("QuotaGbEditor"));
                     var quotaUp = Assert.IsType<RepeatButton>(
-                        usageTemplateRoot.FindName("QuotaStepUpButton", usageTemplateRoot));
+                        quotaPeriodTemplateRoot.FindName("QuotaStepUpButton"));
                     var quotaDown = Assert.IsType<RepeatButton>(
-                        usageTemplateRoot.FindName("QuotaStepDownButton", usageTemplateRoot));
+                        quotaPeriodTemplateRoot.FindName("QuotaStepDownButton"));
                     Assert.Equal("Up", quotaUp.Tag);
                     Assert.Equal("Down", quotaDown.Tag);
                     Assert.Equal(450, quotaUp.Delay);
                     Assert.Equal(90, quotaUp.Interval);
-                    Assert.NotNull(usageTemplateRoot.FindName("QuotaStepperSurface", usageTemplateRoot));
+                    Assert.NotNull(quotaPeriodTemplateRoot.FindName("QuotaStepperSurface"));
 
                     var now = DateTimeOffset.Parse("2026-08-01T12:00:00Z");
                     DeviceViewModel CreateDevice(
