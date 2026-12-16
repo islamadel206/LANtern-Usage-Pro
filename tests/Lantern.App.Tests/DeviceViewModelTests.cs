@@ -337,16 +337,16 @@ public sealed class DeviceViewModelTests
                     var usageTemplate = Assert.IsType<DataTemplate>(usageCards.ItemTemplate);
                     var usageTemplateRoot = Assert.IsAssignableFrom<FrameworkElement>(
                         usageTemplate.LoadContent());
-                    Assert.IsType<TextBox>(usageTemplate.FindName("QuotaGbEditor", usageTemplateRoot));
+                    Assert.IsType<TextBox>(usageTemplateRoot.FindName("QuotaGbEditor", usageTemplateRoot));
                     var quotaUp = Assert.IsType<RepeatButton>(
-                        usageTemplate.FindName("QuotaStepUpButton", usageTemplateRoot));
+                        usageTemplateRoot.FindName("QuotaStepUpButton", usageTemplateRoot));
                     var quotaDown = Assert.IsType<RepeatButton>(
-                        usageTemplate.FindName("QuotaStepDownButton", usageTemplateRoot));
+                        usageTemplateRoot.FindName("QuotaStepDownButton", usageTemplateRoot));
                     Assert.Equal("Up", quotaUp.Tag);
                     Assert.Equal("Down", quotaDown.Tag);
                     Assert.Equal(450, quotaUp.Delay);
                     Assert.Equal(90, quotaUp.Interval);
-                    Assert.NotNull(usageTemplate.FindName("QuotaStepperSurface", usageTemplateRoot));
+                    Assert.NotNull(usageTemplateRoot.FindName("QuotaStepperSurface", usageTemplateRoot));
 
                     var now = DateTimeOffset.Parse("2026-08-01T12:00:00Z");
                     DeviceViewModel CreateDevice(
