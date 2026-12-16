@@ -241,7 +241,7 @@ public sealed class DeviceViewModelTests
                     var brandLogo = Assert.IsType<Lantern.App.Controls.SentryLanLogo>(
                         window.FindName("BrandLogo"));
                     Assert.Equal(
-                        "SentryLAN network security logo",
+                        "SentryLAN Control network security logo",
                         System.Windows.Automation.AutomationProperties.GetName(brandLogo));
                     Assert.True(brandLogo.Width >= 48, "The new emblem must remain readable at sidebar size.");
                     Assert.IsType<System.Windows.Shapes.Path>(brandLogo.FindName("SentryShield"));
