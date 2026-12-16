@@ -911,11 +911,10 @@
                     </Border>
                 </controls:ResponsiveUniformGrid>
 
-                                <Border x:Name="DeviceSection"
+                <Border x:Name="DeviceSection"
                         Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}"
-                        ClipToBounds="True"
-                        >
+                        ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -1225,7 +1224,7 @@
                     </Grid>
                 </Border>
 
-<Border x:Name="ActivitySection"
+                <Border x:Name="ActivitySection"
                         Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}">
                     <Grid>
