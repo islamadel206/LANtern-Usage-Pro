@@ -298,6 +298,7 @@ public sealed class SettingsStoreTests
             var settings = new AppSettings
             {
                 DisableUpdateChecks = true,
+                TrackAllDeviceUsage = true,
                 LastUpdateCheckUtc = checkedAt,
             };
 
@@ -305,6 +306,7 @@ public sealed class SettingsStoreTests
             var loaded = await store.LoadAsync();
 
             Assert.True(loaded.DisableUpdateChecks);
+            Assert.True(loaded.TrackAllDeviceUsage);
             Assert.Equal(checkedAt.ToUniversalTime(), loaded.LastUpdateCheckUtc);
         }
         finally
