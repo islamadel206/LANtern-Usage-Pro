@@ -303,7 +303,9 @@ public sealed class DeviceViewModelTests
                     Assert.DoesNotContain("Text=\"1 sec live\"", xaml, StringComparison.Ordinal);
                     Assert.DoesNotContain("1 second samples", xaml, StringComparison.Ordinal);
                     Assert.Contains("ItemsSource=\"{Binding DomainPresetRules}\"", xaml, StringComparison.Ordinal);
-                    Assert.Contains("Text=\"Device control\"", xaml, StringComparison.Ordinal);
+                    Assert.Contains("Text=\"CONNECTED DEVICES\"", xaml, StringComparison.Ordinal);
+                    Assert.Contains("Text=\"Devices &amp; speed limits\"", xaml, StringComparison.Ordinal);
+                    Assert.DoesNotContain("DeviceControlNavButton", xaml, StringComparison.Ordinal);
                     Assert.Contains("ScrollViewer.HorizontalScrollBarVisibility=\"Auto\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("Text=\"{Binding PresetName}\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("ItemsSource=\"{Binding Domains}\"", xaml, StringComparison.Ordinal);
