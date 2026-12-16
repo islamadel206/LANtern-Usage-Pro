@@ -211,6 +211,99 @@ public sealed class TrafficControlTests
         Assert.Equal(expected, policy.GetInterceptionTargets(mac));
     }
 
+    [Fact]
+    public void TrafficPolicy_TargetOnlyModeLeavesUnmanagedDevicesOnTheirNormalPath()
+    {
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets("00:11:22:33:44:55"));
+        Assert.False(policy.RequiresInterception("00:11:22:33:44:55"));
+    }
+
+    [Theory]
+    [InlineData(false, 0, 0, InterceptionTargets.None)]
+    [InlineData(true, 0, 0, InterceptionTargets.Client | InterceptionTargets.Gateway)]
+    [InlineData(false, 0, 50, InterceptionTargets.Client | InterceptionTargets.Gateway)]
+    [InlineData(false, 100, 0, InterceptionTargets.Client | InterceptionTargets.Gateway)]
+    [InlineData(false, 100, 50, InterceptionTargets.Client | InterceptionTargets.Gateway)]
+    public void TrafficPolicy_TargetOnlyModeInterceptsOnlyDevicesWithActiveSpeedRules(
+        bool pause,
+        int downloadLimit,
+        int uploadLimit,
+        InterceptionTargets expected)
+    {
+        const string mac = "00:11:22:33:44:55";
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+        policy.SetRule(mac, new TrafficRule(pause, downloadLimit, uploadLimit));
+
+        Assert.Equal(expected, policy.GetInterceptionTargets(mac));
+    }
+
+    [Fact]
+    public void TrafficPolicy_TargetOnlyModeInterceptsDevicesWithActiveQuotas()
+    {
+        const string mac = "00:11:22:33:44:55";
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+        policy.SetQuota(mac, new QuotaRule(DailyBytes: 1024));
+
+        Assert.Equal(
+            InterceptionTargets.Client | InterceptionTargets.Gateway,
+            policy.GetInterceptionTargets(mac));
+
+        policy.SetQuota(mac, QuotaRule.None);
+
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(mac));
+    }
+
+    [Fact]
+    public void TrafficPolicy_TargetOnlyModeInterceptsOnlyDevicesWithDomainRules()
+    {
+        const string managedMac = "00:11:22:33:44:55";
+        const string unmanagedMac = "00:11:22:33:44:66";
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+        policy.SetBlockedDomains(managedMac, ["youtube.com"]);
+
+        Assert.Equal(
+            InterceptionTargets.Client | InterceptionTargets.Gateway,
+            policy.GetInterceptionTargets(managedMac));
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(unmanagedMac));
+
+        policy.SetBlockedDomains(managedMac, []);
+
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(managedMac));
+    }
+
+    [Fact]
+    public void TrafficPolicy_WholeNetworkUsageTrackingIsExplicitAndToggleable()
+    {
+        const string mac = "00:11:22:33:44:55";
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(mac));
+
+        policy.TrackAllDeviceUsage = true;
+        Assert.Equal(
+            InterceptionTargets.Client | InterceptionTargets.Gateway,
+            policy.GetInterceptionTargets(mac));
+
+        policy.TrackAllDeviceUsage = false;
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(mac));
+    }
+
+    [Fact]
+    public void TrafficPolicy_RemovingLastActiveRuleRestoresUnmanagedDevicePath()
+    {
+        const string mac = "00:11:22:33:44:55";
+        var policy = new TrafficPolicy(trackAllDeviceUsage: false);
+        policy.SetRule(mac, new TrafficRule(false, 100, 0));
+
+        Assert.NotEqual(InterceptionTargets.None, policy.GetInterceptionTargets(mac));
+
+        policy.SetRule(mac, new TrafficRule(false, 0, 0));
+
+        Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(mac));
+    }
+
     [Theory]
     [InlineData(
         InterceptionTargets.Client | InterceptionTargets.Gateway,
