@@ -343,7 +343,7 @@ public sealed class DeviceViewModelTests
                         var binding = Assert.IsType<Binding>(
                             BindingOperations.GetBinding(editor, TextBox.TextProperty));
 
-                        var expectedPath = header == "DOWN LIMIT"
+                        var expectedPath = header == "DOWNLOAD LIMIT"
                             ? "DownloadLimitDisplayValue"
                             : "UploadLimitDisplayValue";
                         Assert.Equal(expectedPath, binding.Path.Path);
@@ -354,7 +354,7 @@ public sealed class DeviceViewModelTests
                         var unitBinding = Assert.IsType<Binding>(
                             BindingOperations.GetBinding(unit, TextBlock.TextProperty));
                         Assert.Equal(
-                            header == "DOWN LIMIT" ? "DownloadLimitUnit" : "UploadLimitUnit",
+                            header == "DOWNLOAD LIMIT" ? "DownloadLimitUnit" : "UploadLimitUnit",
                             unitBinding.Path.Path);
                         var increase = Assert.IsType<System.Windows.Controls.Primitives.RepeatButton>(
                             templateRoot.FindName("LimitStepUpButton"));
