@@ -53,7 +53,7 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ThumbSurface"
                                         Property="Background"
-                                        Value="#A84A5A" />
+                                        Value="#25899A" />
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
                                 <Setter TargetName="ThumbSurface"
@@ -80,7 +80,7 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ThumbSurface"
                                         Property="Background"
-                                        Value="#A84A5A" />
+                                        Value="#25899A" />
                             </Trigger>
                             <Trigger Property="IsDragging" Value="True">
                                 <Setter TargetName="ThumbSurface"
@@ -96,7 +96,7 @@
         <Style TargetType="ScrollBar">
             <Setter Property="Width" Value="11" />
             <Setter Property="MinWidth" Value="11" />
-            <Setter Property="Background" Value="#09090B" />
+            <Setter Property="Background" Value="#0C1623" />
             <Setter Property="IsTabStop" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
