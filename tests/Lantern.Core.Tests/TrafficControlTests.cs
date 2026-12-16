@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using Lantern.Core.Control;
 using Lantern.Core.Devices;
+using Lantern.Core.Usage;
 
 namespace Lantern.Core.Tests;
 
