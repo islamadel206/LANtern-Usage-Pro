@@ -1,3 +1,4 @@
+#if WINDOWS
 namespace Lantern.App.ViewModels;
 
 /// <summary>
@@ -51,3 +52,5 @@ public static class SpeedLimitDisplay
         return (int)Math.Clamp(next, 0, int.MaxValue);
     }
 }
+
+#endif

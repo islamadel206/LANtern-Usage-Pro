@@ -308,17 +308,18 @@ public sealed class DeviceViewModelTests
                             BindingOperations.GetBinding(editor, TextBox.TextProperty));
 
                         var expectedPath = header == "DOWN LIMIT"
-                            ? "DownloadLimitMegabytesPerSecond"
-                            : "UploadLimitMegabytesPerSecond";
+                            ? "DownloadLimitDisplayValue"
+                            : "UploadLimitDisplayValue";
                         Assert.Equal(expectedPath, binding.Path.Path);
                         Assert.Equal(
-                            UpdateSourceTrigger.PropertyChanged,
+                            UpdateSourceTrigger.LostFocus,
                             binding.UpdateSourceTrigger);
-                        Assert.True(
-                            binding.Delay >= 300,
-                            "Limit changes must be debounced so typing a decimal MB/s value does not apply partial input.");
                         var unit = Assert.IsType<TextBlock>(templateRoot.FindName("LimitUnitText"));
-                        Assert.Equal("MB/s", unit.Text);
+                        var unitBinding = Assert.IsType<Binding>(
+                            BindingOperations.GetBinding(unit, TextBlock.TextProperty));
+                        Assert.Equal(
+                            header == "DOWN LIMIT" ? "DownloadLimitUnit" : "UploadLimitUnit",
+                            unitBinding.Path.Path);
                         var increase = Assert.IsType<Button>(templateRoot.FindName("LimitStepUpButton"));
                         var decrease = Assert.IsType<Button>(templateRoot.FindName("LimitStepDownButton"));
                         Assert.Equal("▲", increase.Content);

@@ -139,26 +139,26 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     /// <summary>Current download cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
     public double DownloadLimitDisplayValue
     {
-        get => SpeedLimitDisplay.ToDisplayValue(downloadLimit);
-        set => DownloadLimit = SpeedLimitDisplay.FromDisplayValue(value, downloadLimit);
+        get => Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(downloadLimit);
+        set => DownloadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, downloadLimit);
     }
 
-    public string DownloadLimitUnit => SpeedLimitDisplay.GetUnit(downloadLimit);
+    public string DownloadLimitUnit => Lantern.Core.Control.SpeedLimitDisplay.GetUnit(downloadLimit);
 
     /// <summary>Current upload cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
     public double UploadLimitDisplayValue
     {
-        get => SpeedLimitDisplay.ToDisplayValue(uploadLimit);
-        set => UploadLimit = SpeedLimitDisplay.FromDisplayValue(value, uploadLimit);
+        get => Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(uploadLimit);
+        set => UploadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, uploadLimit);
     }
 
-    public string UploadLimitUnit => SpeedLimitDisplay.GetUnit(uploadLimit);
+    public string UploadLimitUnit => Lantern.Core.Control.SpeedLimitDisplay.GetUnit(uploadLimit);
 
     public void AdjustDownloadLimit(int direction) =>
-        DownloadLimit = SpeedLimitDisplay.Adjust(downloadLimit, direction);
+        DownloadLimit = Lantern.Core.Control.SpeedLimitDisplay.Adjust(downloadLimit, direction);
 
     public void AdjustUploadLimit(int direction) =>
-        UploadLimit = SpeedLimitDisplay.Adjust(uploadLimit, direction);
+        UploadLimit = Lantern.Core.Control.SpeedLimitDisplay.Adjust(uploadLimit, direction);
 
     public int DownloadLimit
     {

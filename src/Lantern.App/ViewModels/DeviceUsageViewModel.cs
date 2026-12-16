@@ -223,13 +223,13 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
     public double ThrottleSpeedDisplayValue
     {
-        get => SpeedLimitDisplay.ToDisplayValue(throttleKiloBytesPerSecond);
+        get => Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(throttleKiloBytesPerSecond);
         set => ThrottleKiloBytesPerSecond =
-            SpeedLimitDisplay.FromDisplayValue(value, throttleKiloBytesPerSecond);
+            Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, throttleKiloBytesPerSecond);
     }
 
     public string ThrottleSpeedUnit =>
-        SpeedLimitDisplay.GetUnit(throttleKiloBytesPerSecond);
+        Lantern.Core.Control.SpeedLimitDisplay.GetUnit(throttleKiloBytesPerSecond);
 
     public bool IsLocalDevice
     {
@@ -255,7 +255,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
         if (CanEditQuota)
         {
             ThrottleKiloBytesPerSecond =
-                SpeedLimitDisplay.Adjust(throttleKiloBytesPerSecond, direction);
+                Lantern.Core.Control.SpeedLimitDisplay.Adjust(throttleKiloBytesPerSecond, direction);
         }
     }
 
@@ -326,7 +326,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             QuotaState.Blocked =>
                 $"Cut off: {PeriodName(progress.Enforcement.Period)} quota used up",
             QuotaState.Throttled =>
-                $"Slowed to {SpeedLimitDisplay.ToDisplayValue(progress.Enforcement.ThrottleKiloBytesPerSecond):0.##} {SpeedLimitDisplay.GetUnit(progress.Enforcement.ThrottleKiloBytesPerSecond)}: {PeriodName(progress.Enforcement.Period)} quota used up",
+                $"Slowed to {Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(progress.Enforcement.ThrottleKiloBytesPerSecond):0.##} {Lantern.Core.Control.SpeedLimitDisplay.GetUnit(progress.Enforcement.ThrottleKiloBytesPerSecond)}: {PeriodName(progress.Enforcement.Period)} quota used up",
             _ => progress.Quota.HasLimit ? "Within quota" : "No limit set",
         };
     }
