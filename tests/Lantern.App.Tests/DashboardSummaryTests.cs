@@ -27,7 +27,11 @@ public sealed class DashboardSummaryTests
             2_000,
             400,
             isProtected: false,
-            new DevicePreferences { UploadKiloBytesPerSecond = 100 });
+            new DevicePreferences
+            {
+                UploadLimitEnabled = true,
+                UploadKiloBytesPerSecond = 100,
+            });
         var laptop = CreateDevice(
             "345A6063C052",
             "192.168.31.61",

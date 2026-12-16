@@ -442,6 +442,8 @@ public sealed class DeviceViewModelTests
             0);
         var preferences = new DevicePreferences
         {
+            DownloadLimitEnabled = true,
+            UploadLimitEnabled = true,
             DownloadKiloBytesPerSecond = 250,
             UploadKiloBytesPerSecond = 75,
         };

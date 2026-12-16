@@ -83,6 +83,7 @@ public sealed class DeviceIdentityTrackerTests
                 ["0E4F69CCE4F0"] = new DevicePreferences
                 {
                     Alias = "My phone",
+                    UploadLimitEnabled = true,
                     UploadKiloBytesPerSecond = 50,
                 },
             },
@@ -97,6 +98,7 @@ public sealed class DeviceIdentityTrackerTests
         Assert.Null(result.PreviousMacKey);
         var profile = settings.Devices["0E4F69CCE4F0"];
         Assert.Equal("My phone", profile.Alias);
+        Assert.True(profile.UploadLimitEnabled);
         Assert.Equal(50, profile.UploadKiloBytesPerSecond);
         Assert.Equal("POCO-F6", profile.LearnedHostName);
         Assert.Equal("192.168.31.99", profile.LastKnownIp);
