@@ -459,6 +459,16 @@ public sealed class DeviceViewModelTests
 
                     phoneB.SetTodayUsage(12_345);
                     Assert.Equal("12.35 KB", phoneB.TodayUsageText);
+                    var detailsWindow = new DeviceDetailsWindow(phoneB);
+                    Assert.Same(phoneB, detailsWindow.DataContext);
+                    Assert.Equal("Phone B — SentryLAN device details", detailsWindow.Title);
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("IpAddressValue") ??
+                        detailsWindow.FindName("DeviceTypeLabelValue") ??
+                        detailsWindow.FindName("TodayUsageValue") ??
+                        detailsWindow.FindName("DownloadLimitValue") ??
+                        detailsWindow.FindName("CloseButton"));
+                    detailsWindow.Close();
+
                     var searchBox = Assert.IsType<TextBox>(window.FindName("DeviceSearchBox"));
                     searchBox.Text = "Phone A";
                     Assert.Single(deviceView.Cast<DeviceViewModel>());
