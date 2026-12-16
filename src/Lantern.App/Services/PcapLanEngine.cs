@@ -1367,7 +1367,10 @@ public sealed class PcapLanEngine : IAsyncDisposable
                             flushException);
                     }
 
-                    SendFramesIndividually(activeDevice, bytes.Length, frames);
+                    SendFramesIndividually(
+                        activeDevice,
+                        bytes.Length,
+                        frames.Skip(index).ToArray());
                     return;
                 }
 
