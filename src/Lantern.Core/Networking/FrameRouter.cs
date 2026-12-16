@@ -30,6 +30,7 @@ public sealed class FrameRouter
     private readonly PhysicalAddress gatewayMac;
     private readonly TrafficPolicy policy;
     private readonly bool enforceRateLimits;
+    private readonly bool recordUsageImmediately;
     private readonly ConcurrentDictionary<IPAddress, PhysicalAddress> clients;
     private readonly ConcurrentDictionary<ObservedFlowKey, string> observedFlowDomains = [];
 
@@ -39,13 +40,15 @@ public sealed class FrameRouter
         PhysicalAddress gatewayMac,
         IReadOnlyDictionary<IPAddress, PhysicalAddress> clients,
         TrafficPolicy policy,
-        bool enforceRateLimits = true)
+        bool enforceRateLimits = true,
+        bool recordUsageImmediately = true)
     {
         this.localMac = localMac;
         this.localIp = localIp;
         this.gatewayMac = gatewayMac;
         this.policy = policy;
         this.enforceRateLimits = enforceRateLimits;
+        this.recordUsageImmediately = recordUsageImmediately;
         this.clients = new ConcurrentDictionary<IPAddress, PhysicalAddress>(clients);
     }
 
@@ -193,11 +196,15 @@ public sealed class FrameRouter
                 Observation: observation);
         }
 
-        // Only traffic that was actually passed on counts toward the device's usage.
-        policy.Usage.Record(
-            clientMac.ToString(),
-            direction,
-            Math.Max(0, frame.Length - EthernetHeaderLength));
+        // The desktop engine may defer accounting until its bounded pacing queue
+        // accepts the packet. Core callers retain the original immediate accounting.
+        if (recordUsageImmediately)
+        {
+            policy.Usage.Record(
+                clientMac.ToString(),
+                direction,
+                Math.Max(0, frame.Length - EthernetHeaderLength));
+        }
 
         return new FrameRouteResult(
             FrameAction.Forward,
