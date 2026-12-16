@@ -120,7 +120,10 @@ public sealed class DeviceViewModelTests
                         "DomainRulesList",
                         "DomainRulesEmptyState",
                         "ChartDeviceSummaryText",
-                        "DeviceSection",\n                        "DeviceSearchBox",\n                        "DeviceFilterSelector",\n                        "DeviceSortSelector",
+                        "DeviceSection",
+                        "DeviceSearchBox",
+                        "DeviceFilterSelector",
+                        "DeviceSortSelector",
                     })
                     {
                         Assert.NotNull(window.FindName(name));
