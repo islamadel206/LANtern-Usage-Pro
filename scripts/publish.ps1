@@ -11,7 +11,7 @@ $installerProject = Join-Path $projectRoot "installer\LanternControl.wixproj"
 $installerVerification = Join-Path $projectRoot "scripts\verify-msi-installer.ps1"
 $projectFile = Join-Path $projectRoot "src\Lantern.App\Lantern.App.csproj"
 $solutionFile = Join-Path $projectRoot "LanternControl.slnx"
-$releaseVersion = "0.3.3"
+$releaseVersion = "0.3.4"
 
 if (-not $SkipTests) {
     dotnet test $solutionFile -c $Configuration
