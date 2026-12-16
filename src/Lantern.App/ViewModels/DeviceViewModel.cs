@@ -145,14 +145,14 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     /// <summary>Download cap displayed in decimal Mbps. Zero means unlimited.</summary>
     public double DownloadLimitMegabitsPerSecond
     {
-        get => downloadLimit / 1_000D;
+        get => downloadLimit / 125D;
         set => DownloadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, downloadLimit);
     }
 
     /// <summary>Upload cap displayed in decimal Mbps. Zero means unlimited.</summary>
     public double UploadLimitMegabitsPerSecond
     {
-        get => uploadLimit / 1_000D;
+        get => uploadLimit / 125D;
         set => UploadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, uploadLimit);
     }
 
