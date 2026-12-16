@@ -52,6 +52,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private readonly ForwardingPacer forwardingPacer = new();
     private readonly ConcurrentDictionary<string, KeyValuePair<IPAddress, PhysicalAddress>>
         interceptedClients = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ForwardingSendFailureTracker forwardingSendFailures = new();
+    private readonly ConcurrentDictionary<string, byte> bypassedForwardingDevices =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -104,6 +107,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
         profile = adapter;
         clientMappings.BeginAdapter(adapter.Id);
         interceptedClients.Clear();
+        forwardingSendFailures.Clear();
+        bypassedForwardingDevices.Clear();
         resolvedNameClaims.Reset(rejectedResolvedNames);
         resolvingNames.Clear();
         registry.BeginSession();
@@ -523,7 +528,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             : GetKnownClientMappings();
         var previous = clients.ToDictionary(
             pair => pair.Key,
-            pair => policy.GetInterceptionTargets(pair.Value.ToString()));
+            pair => GetEffectiveInterceptionTargets(pair.Value.ToString()));
         var previousSetting = policy.TrackAllDeviceUsage;
         if (previousSetting == enabled)
         {
@@ -545,7 +550,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             foreach (var client in clients)
             {
                 var oldTargets = previous[client.Key];
-                var newTargets = policy.GetInterceptionTargets(client.Value.ToString());
+                var newTargets = GetEffectiveInterceptionTargets(client.Value.ToString());
                 if (oldTargets == newTargets)
                 {
                     continue;
@@ -599,7 +604,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 normalizedMac,
                 StringComparison.OrdinalIgnoreCase))
             .ToArray();
-        var previousTargets = policy.GetInterceptionTargets(normalizedMac);
+        var previousTargets = GetEffectiveInterceptionTargets(normalizedMac);
         applyChange();
         if (clearPendingFrames)
         {
@@ -608,7 +613,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             forwardingPacer.ClearDevice(normalizedMac);
         }
 
-        var currentTargets = policy.GetInterceptionTargets(normalizedMac);
+        var currentTargets = GetEffectiveInterceptionTargets(normalizedMac);
         if (!controlling || previousTargets == currentTargets)
         {
             return;
@@ -824,7 +829,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 return;
             }
 
-            SendForwardingPacket(result.Frame);
+            if (!TrySendForwardingPacket(deviceKey, result.Frame))
+            {
+                return;
+            }
+
             policy.Usage.Record(
                 deviceKey,
                 direction,
@@ -861,7 +870,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         return;
                     }
 
-                    SendForwardingPacket(bytes, isPaced: true);
+                    if (!TrySendForwardingPacket(deviceKey, bytes, isPaced: true))
+                    {
+                        return;
+                    }
+
                     policy.Usage.Record(
                         deviceKey,
                         direction,
@@ -1232,9 +1245,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
         interceptedClients.Clear();
     }
 
+    private InterceptionTargets GetEffectiveInterceptionTargets(string macAddress)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        return bypassedForwardingDevices.ContainsKey(normalizedMac)
+            ? InterceptionTargets.None
+            : policy.GetInterceptionTargets(normalizedMac);
+    }
+
     private void PoisonClient(KeyValuePair<IPAddress, PhysicalAddress> client)
     {
-        PoisonClient(client, policy.GetInterceptionTargets(client.Value.ToString()));
+        PoisonClient(client, GetEffectiveInterceptionTargets(client.Value.ToString()));
     }
 
     private void PoisonClient(
@@ -1366,7 +1387,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         if (request.TargetIp.Equals(activeProfile.GatewayAddress) &&
             clients.TryGetValue(request.SenderIp, out var requestingClient))
         {
-            if (!policy.GetInterceptionTargets(requestingClient.ToString())
+            if (!GetEffectiveInterceptionTargets(requestingClient.ToString())
                     .HasFlag(InterceptionTargets.Client))
             {
                 return;
@@ -1385,7 +1406,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         if (request.SenderIp.Equals(activeProfile.GatewayAddress) &&
             clients.TryGetValue(request.TargetIp, out var requestedClient))
         {
-            if (!policy.GetInterceptionTargets(requestedClient.ToString())
+            if (!GetEffectiveInterceptionTargets(requestedClient.ToString())
                     .HasFlag(InterceptionTargets.Gateway))
             {
                 return;
@@ -1408,6 +1429,103 @@ public sealed class PcapLanEngine : IAsyncDisposable
         lock (arpSendSync)
         {
             activeDevice.SendPacket(bytes);
+        }
+    }
+
+    private bool TrySendForwardingPacket(
+        string deviceMac,
+        byte[] bytes,
+        bool isPaced = false)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(deviceMac);
+        if (restoring || !controlling || bypassedForwardingDevices.ContainsKey(normalizedMac))
+        {
+            return false;
+        }
+
+        try
+        {
+            SendForwardingPacket(bytes, isPaced);
+            forwardingSendFailures.RecordSuccess(normalizedMac);
+            return true;
+        }
+        catch (Exception exception) when (
+            controlling &&
+            !restoring &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            Interlocked.Increment(ref droppedPacketCount);
+            var consecutiveFailures = forwardingSendFailures.RecordFailure(normalizedMac);
+            if (consecutiveFailures == 1 ||
+                consecutiveFailures == ForwardingSendFailureTracker.ClientBypassThreshold)
+            {
+                EngineDiagnostics.Write(
+                    "Forwarded packet injection failed; keeping the LAN control session alive",
+                    new InvalidOperationException(
+                        $"Device {normalizedMac}; consecutive send failures: {consecutiveFailures}.",
+                        exception));
+            }
+
+            if (consecutiveFailures >= ForwardingSendFailureTracker.ClientBypassThreshold &&
+                bypassedForwardingDevices.TryAdd(normalizedMac, 0))
+            {
+                forwardingPacer.ClearDevice(normalizedMac);
+                EngineDiagnostics.WriteMessage(
+                    "Repeated forwarding failures isolated to one device",
+                    $"Device {normalizedMac} was removed from interception after " +
+                    $"{consecutiveFailures} consecutive send failures. Its normal router path " +
+                    "is being restored; other managed devices remain active.");
+                _ = Task.Run(() => RestoreFailedClientAsync(normalizedMac));
+            }
+
+            return false;
+        }
+    }
+
+    private async Task RestoreFailedClientAsync(string normalizedMac)
+    {
+        var client = interceptedClients.Values.FirstOrDefault(pair =>
+            string.Equals(
+                TrafficPolicy.NormalizeMac(pair.Value.ToString()),
+                normalizedMac,
+                StringComparison.OrdinalIgnoreCase));
+        var activeProfile = profile;
+        var activeGatewayMac = gatewayMac;
+        if (client.Value is null || activeProfile is null || activeGatewayMac is null)
+        {
+            return;
+        }
+
+        try
+        {
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                if (arpDevice is null)
+                {
+                    return;
+                }
+
+                SendRestoreFrames(client, activeProfile, activeGatewayMac);
+                if (attempt < 2)
+                {
+                    await Task.Delay(80);
+                }
+            }
+
+            interceptedClients.TryRemove(client.Key.ToString(), out _);
+            RaiseStatus(
+                $"Forwarding to device {normalizedMac} repeatedly failed. Its normal router path " +
+                "was restored; other managed devices remain active.");
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write(
+                "Could not restore the isolated device after repeated forwarding failures",
+                exception);
+            RaiseStatus(
+                $"Device {normalizedMac} forwarding failed repeatedly. Its ARP restoration will " +
+                "be retried during safe shutdown.");
         }
     }
 
@@ -1482,11 +1600,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         }
                     }
                 }
-                catch (NullReferenceException exception)
+                catch (Exception exception) when (
+                    exception is not OutOfMemoryException &&
+                    exception is not AccessViolationException)
                 {
                     nativeSendQueueDisabled = true;
                     EngineDiagnostics.Write(
-                        "SharpPcap SendQueue.Add failed; switching this session to direct packet injection",
+                        "Npcap SendQueue.Add failed; disabling native batching for this session",
                         new InvalidOperationException(
                             $"Native queue Add failed at segment {index + 1}/{frames.Count}; " +
                             $"queue-null: {queue is null}; frame-null: {frame is null}; " +
@@ -1494,8 +1614,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
                             $"buffered-bytes: {queue?.CurrentLength ?? 0}.",
                             exception));
 
-                    // Preserve any earlier successfully queued frames before
-                    // disabling native batching for the rest of this session.
+                    // Preserve previously queued frames when possible, then send the
+                    // current and remaining frames directly. A failed native queue must
+                    // not terminate the whole control session.
                     try
                     {
                         FlushForwardingQueueCore();
@@ -1503,7 +1624,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     catch (Exception flushException)
                     {
                         EngineDiagnostics.Write(
-                            "Could not flush the native send queue before switching to direct injection",
+                            "Could not drain the native send queue before switching to direct injection",
                             flushException);
                     }
 
@@ -1613,9 +1734,26 @@ public sealed class PcapLanEngine : IAsyncDisposable
             if (sentLength != expectedLength)
             {
                 throw new InvalidOperationException(
-                    $"Npcap forwarded {sentLength} of {expectedLength} queued bytes. " +
-                    "The forwarding loop is stopping to restore the network.");
+                    $"Npcap forwarded {sentLength} of {expectedLength} queued bytes.");
             }
+        }
+        catch (Exception exception) when (
+            !restoring &&
+            controlling &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            // A native batch may be partially transmitted, so never replay it.
+            // Disable batching and keep the session alive; future packets use
+            // individual injection, where failures can be isolated per device.
+            nativeSendQueueDisabled = true;
+            Interlocked.Increment(ref droppedPacketCount);
+            EngineDiagnostics.Write(
+                "Npcap native send queue transmit failed; continuing with direct packet injection",
+                exception);
+            RaiseStatus(
+                "A temporary Npcap batch-send error occurred. Native batching is disabled for " +
+                "this session; managed-device control remains active.");
         }
         finally
         {
