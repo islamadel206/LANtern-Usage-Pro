@@ -1360,16 +1360,31 @@ public partial class MainWindow : Window
         try
         {
             await engine.SetTrackAllDeviceUsageAsync(enabled);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            settings.TrackAllDeviceUsage = !enabled;
+            loadingUsageSettings = true;
+            TrackAllDeviceUsageCheckBox.IsChecked = !enabled;
+            loadingUsageSettings = false;
+            MarkSettingsDirty();
+            await SaveSettingsQuietlyAsync();
+            DetailStatusText.Text = $"Could not apply the monitoring mode: {exception.Message}";
+            return;
+        }
+
+        try
+        {
             await SaveSettingsIfDirtyAsync();
             DetailStatusText.Text = enabled
                 ? "Whole-network usage tracking enabled. All client traffic now passes through this PC."
                 : "Whole-network tracking disabled. Only devices with active limits, quotas, pause or domain rules are intercepted.";
             RefreshUsagePage();
         }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            DetailStatusText.Text = $"Could not apply the monitoring mode: {exception.Message}";
+            DetailStatusText.Text = $"Monitoring mode applied, but saving the preference failed: {exception.Message}";
         }
     }
 
@@ -1393,15 +1408,16 @@ public partial class MainWindow : Window
         preferences.MonthlyQuotaGb = row.MonthlyQuotaGb;
         preferences.QuotaAction = row.Action;
         preferences.QuotaThrottleKiloBytesPerSecond = row.ThrottleKiloBytesPerSecond;
-        await engine.ApplyQuotaAsync(row.MacKey, preferences.ToQuotaRule());
-        row.Update(policy.Usage.GetProgress(row.MacKey));
-        MarkSettingsDirty();
         try
         {
+            await engine.ApplyQuotaAsync(row.MacKey, preferences.ToQuotaRule());
+            row.Update(policy.Usage.GetProgress(row.MacKey));
+            MarkSettingsDirty();
             await SaveSettingsIfDirtyAsync();
             DetailStatusText.Text = $"Quota saved for {row.DisplayName}.";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             DetailStatusText.Text = exception.Message;
         }
