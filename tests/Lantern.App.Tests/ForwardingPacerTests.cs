@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using Lantern.App.Services;
 using Lantern.Core.Control;
 using Xunit;
@@ -9,6 +10,8 @@ public sealed class ForwardingPacerTests
 {
     private const string DeviceA = "E261190DBD54";
     private const string DeviceB = "0E4F69CCE4F0";
+    private static readonly PhysicalAddress MacA = PhysicalAddress.Parse(DeviceA);
+    private static readonly PhysicalAddress MacB = PhysicalAddress.Parse(DeviceB);
 
     [Fact]
     public async Task RunAsync_SendsFramesAtConfiguredRateInsteadOfDroppingThem()
@@ -21,7 +24,7 @@ public sealed class ForwardingPacerTests
         var stopwatch = Stopwatch.StartNew();
 
         var worker = pacer.RunAsync(
-            frame => Interlocked.Add(ref sentBytes, frame.Length),
+            (_, _, frame, _) => Interlocked.Add(ref sentBytes, frame.Length),
             () => Volatile.Read(ref sentBytes) >= packetSize * packetCount,
             cancellation.Token);
 
@@ -31,7 +34,9 @@ public sealed class ForwardingPacerTests
                 DeviceA,
                 TrafficDirection.Download,
                 kiloBytesPerSecond: 8,
-                new byte[packetSize]));
+                new byte[packetSize],
+                packetSize,
+                MacA));
         }
 
         await worker.WaitAsync(TimeSpan.FromSeconds(4));
@@ -54,7 +59,7 @@ public sealed class ForwardingPacerTests
         var stopwatch = Stopwatch.StartNew();
 
         var worker = pacer.RunAsync(
-            frame =>
+            (_, _, frame, _) =>
             {
                 var marker = frame[0];
                 Interlocked.Add(ref sentByDevice[marker], frame.Length);
@@ -69,8 +74,10 @@ public sealed class ForwardingPacerTests
             a[0] = 0;
             var b = new byte[packetSize];
             b[0] = 1;
-            Assert.True(pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, a));
-            Assert.True(pacer.TryEnqueue(DeviceB, TrafficDirection.Upload, 8, b));
+            Assert.True(pacer.TryEnqueue(
+                DeviceA, TrafficDirection.Download, 8, a, packetSize, MacA));
+            Assert.True(pacer.TryEnqueue(
+                DeviceB, TrafficDirection.Upload, 8, b, packetSize, MacB));
         }
 
         await worker.WaitAsync(TimeSpan.FromSeconds(4));
@@ -89,7 +96,7 @@ public sealed class ForwardingPacerTests
         var packet = new byte[1_000];
         var accepted = 0;
 
-        while (pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, packet))
+        while (pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, packet, packet.Length, MacA))
         {
             accepted++;
         }
@@ -103,8 +110,8 @@ public sealed class ForwardingPacerTests
     public void ClearDevice_DropsOnlyThatDevicesPendingFrames()
     {
         var pacer = new ForwardingPacer();
-        Assert.True(pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, new byte[1_000]));
-        Assert.True(pacer.TryEnqueue(DeviceB, TrafficDirection.Upload, 8, new byte[1_000]));
+        Assert.True(pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, new byte[1_000], 1_000, MacA));
+        Assert.True(pacer.TryEnqueue(DeviceB, TrafficDirection.Upload, 8, new byte[1_000], 1_000, MacB));
 
         pacer.ClearDevice(DeviceA);
 
@@ -117,8 +124,8 @@ public sealed class ForwardingPacerTests
     public void Clear_DiscardsAllPendingFrames()
     {
         var pacer = new ForwardingPacer();
-        Assert.True(pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, new byte[1_000]));
-        Assert.True(pacer.TryEnqueue(DeviceB, TrafficDirection.Upload, 8, new byte[1_000]));
+        Assert.True(pacer.TryEnqueue(DeviceA, TrafficDirection.Download, 8, new byte[1_000], 1_000, MacA));
+        Assert.True(pacer.TryEnqueue(DeviceB, TrafficDirection.Upload, 8, new byte[1_000], 1_000, MacB));
 
         pacer.Clear();
 
