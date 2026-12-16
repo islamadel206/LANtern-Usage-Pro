@@ -1,4 +1,5 @@
-using System.Collections.Concurrent;\nusing System.Diagnostics;
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using Lantern.Core.Control;
@@ -42,7 +43,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private volatile bool controlling;
     private volatile bool restoring;
     private long forwardedPacketCount;
-    private long droppedPacketCount;\n    private SendQueue? forwardingSendQueue;\n    private long forwardingQueueStartedAt;
+    private long droppedPacketCount;
+    private SendQueue? forwardingSendQueue;
+    private long forwardingQueueStartedAt;
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
