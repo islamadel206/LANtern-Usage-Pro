@@ -134,6 +134,14 @@ public sealed class PcapLanEngine : IAsyncDisposable
             forwardingDevice.Open(PcapCaptureConfiguration.CreateForForwarding());
             forwardingDevice.Filter = ForwardingCaptureFilter.ForAdapter(adapter.LocalMac);
             DriverName = captureDevice.Description ?? captureDevice.Name;
+            EngineDiagnostics.WriteMessage(
+                "Forwarding configuration",
+                $"Adapter: {DriverName}{Environment.NewLine}" +
+                $"MAC: {adapter.LocalMac}{Environment.NewLine}" +
+                $"Capture filter: {forwardingDevice.Filter}{Environment.NewLine}" +
+                $"Native Npcap send queue available: {SendQueue.IsHardwareAccelerated}{Environment.NewLine}" +
+                $"Send batch threshold: {ForwardingBatchPolicy.FlushAtBytes} bytes; " +
+                $"maximum batch age: {ForwardingBatchPolicy.MaximumQueueAge.TotalMilliseconds:0.##} ms.");
             RaiseStatus($"Resolving gateway {adapter.GatewayAddress}…");
 
             SendArpPacket(
