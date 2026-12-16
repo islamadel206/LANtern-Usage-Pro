@@ -120,12 +120,7 @@ public sealed class ForwardingPacer
         {
             var retained = new PriorityQueue<ScheduledFrame, long>();
             var retainedBytes = 0;
-            foreach (var key in queuedBytesByFlow.Keys
-                         .Where(key => key.MacAddress == normalized)
-                         .ToArray())
-            {
-                queuedBytesByFlow.Remove(key);
-            }
+            queuedBytesByFlow.Clear();
 
             foreach (var item in queue.UnorderedItems)
             {
