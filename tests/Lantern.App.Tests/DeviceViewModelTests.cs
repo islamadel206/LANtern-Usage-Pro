@@ -26,13 +26,13 @@ public sealed class DeviceViewModelTests
             "src",
             "Lantern.App",
             "Assets",
-            "RedWatcher.ico");
+            "SentryLAN.ico");
 
         Assert.True(File.Exists(iconPath), $"Missing application icon: {iconPath}");
         var bytes = File.ReadAllBytes(iconPath);
         Assert.True(bytes.Length > 6);
         Assert.Equal(new byte[] { 0, 0, 1, 0 }, bytes[..4]);
-        Assert.Equal(7, BitConverter.ToUInt16(bytes, 4));
+        Assert.Equal(5, BitConverter.ToUInt16(bytes, 4));
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class DeviceViewModelTests
                         "DomainRulesList",
                         "DomainRulesEmptyState",
                         "ChartDeviceSummaryText",
-                        "DeviceSection",
+                        "DeviceSection",\n                        "DeviceSearchBox",\n                        "DeviceFilterSelector",\n                        "DeviceSortSelector",
                     })
                     {
                         Assert.NotNull(window.FindName(name));
@@ -128,7 +128,7 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.3.6", sidebarVersion.Text);
+                    Assert.Equal("v0.4.0", sidebarVersion.Text);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));
@@ -236,27 +236,17 @@ public sealed class DeviceViewModelTests
                         ["YouTube", "Instagram", "Facebook", "Snapchat", "Discord", "Messenger"],
                         presetNames);
 
-                    var brandLogo = Assert.IsType<Lantern.App.Controls.RedWatcherLogo>(
+                    var brandLogo = Assert.IsType<Lantern.App.Controls.SentryLanLogo>(
                         window.FindName("BrandLogo"));
                     Assert.Equal(
-                        "LANtern Control Red Watcher logo",
+                        "SentryLAN network security logo",
                         System.Windows.Automation.AutomationProperties.GetName(brandLogo));
-                    var pupil = Assert.IsType<System.Windows.Shapes.Ellipse>(
-                        brandLogo.FindName("RedWatcherPupil"));
-                    Assert.Equal(
-                        System.Windows.Media.Color.FromRgb(2, 2, 3),
-                        Assert.IsType<System.Windows.Media.SolidColorBrush>(pupil.Fill).Color);
-                    Assert.Null(brandLogo.FindName("RedWatcherCatchlight"));
-                    Assert.True(
-                        brandLogo.Width >= 48,
-                        "The in-app brand mark must use enough of its badge to preserve eye detail.");
-                    var irisTexture = Assert.IsType<System.Windows.Shapes.Path>(
-                        brandLogo.FindName("RedWatcherIrisTexture"));
-                    Assert.True(
-                        irisTexture.Data.Bounds.Width >= 55,
-                        "The Red Watcher iris must include visible vector texture rather than a flat dot.");
-                    Assert.IsType<System.Windows.Shapes.Ellipse>(
-                        brandLogo.FindName("RedWatcherInnerIrisRing"));
+                    Assert.True(brandLogo.Width >= 48, "The new emblem must remain readable at sidebar size.");
+                    Assert.IsType<System.Windows.Shapes.Path>(brandLogo.FindName("SentryShield"));
+                    Assert.IsType<System.Windows.Shapes.Path>(brandLogo.FindName("WifiSignal"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkHub"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkNodeLeft"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkNodeRight"));
 
                     var chart = Assert.IsType<Lantern.App.Controls.LiveTrafficChart>(
                         window.FindName("TrafficChart"));
