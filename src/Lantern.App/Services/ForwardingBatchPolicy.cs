@@ -6,9 +6,9 @@ namespace Lantern.App.Services;
 /// </summary>
 public static class ForwardingBatchPolicy
 {
-    public const int QueueCapacityBytes = 256 * 1024;
-    public const int FlushAtBytes = 16 * 1024;
-    public static TimeSpan MaximumQueueAge { get; } = TimeSpan.FromMilliseconds(1);
+    public const int QueueCapacityBytes = 1024 * 1024;
+    public const int FlushAtBytes = 64 * 1024;
+    public static TimeSpan MaximumQueueAge { get; } = TimeSpan.FromMilliseconds(2);
 
     public static bool ShouldFlush(int queuedBytes, TimeSpan queueAge) =>
         queuedBytes > 0 &&
