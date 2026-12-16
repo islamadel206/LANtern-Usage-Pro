@@ -3,22 +3,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="WindowBackground" Color="#0B0B0B" />
-        <SolidColorBrush x:Key="SidebarBackground" Color="#080C11" />
-        <SolidColorBrush x:Key="Surface" Color="#131A22" />
-        <SolidColorBrush x:Key="SurfaceRaised" Color="#1B242E" />
-        <SolidColorBrush x:Key="SurfaceHover" Color="#26323E" />
-        <SolidColorBrush x:Key="InputBackground" Color="#0E141B" />
-        <SolidColorBrush x:Key="Border" Color="#303C48" />
-        <SolidColorBrush x:Key="PrimaryText" Color="#F3F6F8" />
-        <SolidColorBrush x:Key="SecondaryText" Color="#AAB7C4" />
-        <SolidColorBrush x:Key="Accent" Color="#E4546C" />
-        <SolidColorBrush x:Key="AccentDark" Color="#351923" />
-        <SolidColorBrush x:Key="DownloadAccent" Color="#E4546C" />
-        <SolidColorBrush x:Key="UploadAccent" Color="#55BBD4" />
-        <SolidColorBrush x:Key="Success" Color="#5BC98F" />
-        <SolidColorBrush x:Key="Danger" Color="#F36B79" />
-        <SolidColorBrush x:Key="DangerDark" Color="#35191F" />
+        <SolidColorBrush x:Key="WindowBackground" Color="#0B111B" />
+        <SolidColorBrush x:Key="SidebarBackground" Color="#080E18" />
+        <SolidColorBrush x:Key="Surface" Color="#111D2B" />
+        <SolidColorBrush x:Key="SurfaceRaised" Color="#18283A" />
+        <SolidColorBrush x:Key="SurfaceHover" Color="#22374B" />
+        <SolidColorBrush x:Key="InputBackground" Color="#0C1623" />
+        <SolidColorBrush x:Key="Border" Color="#2A3C50" />
+        <SolidColorBrush x:Key="PrimaryText" Color="#F1F6FC" />
+        <SolidColorBrush x:Key="SecondaryText" Color="#9AACBE" />
+        <SolidColorBrush x:Key="Accent" Color="#33C3D1" />
+        <SolidColorBrush x:Key="AccentDark" Color="#103642" />
+        <SolidColorBrush x:Key="DownloadAccent" Color="#33C3D1" />
+        <SolidColorBrush x:Key="UploadAccent" Color="#8B9CF5" />
+        <SolidColorBrush x:Key="Success" Color="#48C98D" />
+        <SolidColorBrush x:Key="Danger" Color="#F16D7A" />
+        <SolidColorBrush x:Key="DangerDark" Color="#3A1C2A" />
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
@@ -42,7 +42,7 @@
         <Style x:Key="VerticalScrollThumbStyle" TargetType="Thumb">
             <Setter Property="MinHeight" Value="30" />
             <Setter Property="Margin" Value="2,3" />
-            <Setter Property="Background" Value="#70404A" />
+            <Setter Property="Background" Value="#245666" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
@@ -69,7 +69,7 @@
         <Style x:Key="HorizontalScrollThumbStyle" TargetType="Thumb">
             <Setter Property="MinWidth" Value="30" />
             <Setter Property="Margin" Value="3,2" />
-            <Setter Property="Background" Value="#70404A" />
+            <Setter Property="Background" Value="#245666" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
