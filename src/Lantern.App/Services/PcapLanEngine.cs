@@ -534,41 +534,43 @@ public sealed class PcapLanEngine : IAsyncDisposable
             return;
         }
 
+        var appliedTransitions = new List<(
+            KeyValuePair<IPAddress, PhysicalAddress> Client,
+            InterceptionTargets Previous,
+            InterceptionTargets Current)>();
         try
         {
             foreach (var client in clients)
             {
                 var oldTargets = previous[client.Key];
                 var newTargets = policy.GetInterceptionTargets(client.Value.ToString());
-                if (oldTargets != newTargets)
+                if (oldTargets == newTargets)
                 {
-                    await ApplyInterceptionTransitionAsync(
-                        client,
-                        InterceptionTransition.Between(oldTargets, newTargets));
+                    continue;
                 }
+
+                await ApplyInterceptionTransitionAsync(
+                    client,
+                    InterceptionTransition.Between(oldTargets, newTargets));
+                appliedTransitions.Add((client, oldTargets, newTargets));
             }
         }
         catch
         {
             policy.TrackAllDeviceUsage = previousSetting;
-            foreach (var client in clients)
+            foreach (var applied in appliedTransitions.AsEnumerable().Reverse())
             {
-                var oldTargets = previous[client.Key];
-                var newTargets = policy.GetInterceptionTargets(client.Value.ToString());
-                if (oldTargets != newTargets)
+                try
                 {
-                    try
-                    {
-                        await ApplyInterceptionTransitionAsync(
-                            client,
-                            InterceptionTransition.Between(oldTargets, newTargets));
-                    }
-                    catch (Exception exception)
-                    {
-                        EngineDiagnostics.Write(
-                            "Could not roll back a whole-network interception transition",
-                            exception);
-                    }
+                    await ApplyInterceptionTransitionAsync(
+                        applied.Client,
+                        InterceptionTransition.Between(applied.Current, applied.Previous));
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Could not roll back a whole-network interception transition",
+                        exception);
                 }
             }
 
