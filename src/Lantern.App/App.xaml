@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="WindowBackground" Color="#0B0F14" />
+        <SolidColorBrush x:Key="WindowBackground" Color="#0B0B0B" />
         <SolidColorBrush x:Key="SidebarBackground" Color="#080C11" />
         <SolidColorBrush x:Key="Surface" Color="#131A22" />
         <SolidColorBrush x:Key="SurfaceRaised" Color="#1B242E" />
