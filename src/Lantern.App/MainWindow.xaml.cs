@@ -1665,6 +1665,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private void QuotaStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not System.Windows.Controls.Primitives.ButtonBase button ||
+            button.Tag is not string action ||
+            button.DataContext is not UsagePeriodViewModel period)
+        {
+            return;
+        }
+
+        if (FindAncestor<Grid>(button) is { } editorGrid &&
+            FindVisualChild<TextBox>(editorGrid) is { } editor)
+        {
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
+        period.AdjustQuota(action == "Up" ? 1 : -1);
+    }
+
     private void QuotaThrottleStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
     {
         if (sender is not System.Windows.Controls.Primitives.ButtonBase button ||
