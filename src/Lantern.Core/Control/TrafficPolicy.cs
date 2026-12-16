@@ -25,7 +25,7 @@ public sealed class TrafficPolicy
     public TrafficPolicy(
         Func<double>? clockSeconds = null,
         UsageTracker? usage = null,
-        bool trackAllDeviceUsage = true)
+        bool trackAllDeviceUsage = false)
     {
         this.clockSeconds = clockSeconds;
         this.trackAllDeviceUsage = trackAllDeviceUsage ? 1 : 0;
