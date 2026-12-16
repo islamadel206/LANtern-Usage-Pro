@@ -29,7 +29,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private DeviceKind deviceIconKind = DeviceKind.Unknown;
 #endif
     private bool isOnline = true;
-    private string protectedReason = string.Empty;
+    private string protectedReason = string.Empty;\n    private long todayUsageBytes;
 
     public DeviceViewModel(Func<DeviceViewModel, Task> changed)
     {
@@ -359,6 +359,14 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             _ => $"{bytesPerSecond:0} B/s",
         };
     }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_000_000_000 => $"{bytes / 1_000_000_000D:0.##} GB",
+        >= 1_000_000 => $"{bytes / 1_000_000D:0.##} MB",
+        >= 1_000 => $"{bytes / 1_000D:0.##} KB",
+        _ => $"{bytes} B",
+    };
 
     private static int ToKiloBytesPerSecond(double megabytesPerSecond)
     {
