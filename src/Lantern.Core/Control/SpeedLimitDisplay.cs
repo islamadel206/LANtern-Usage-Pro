@@ -1,20 +1,17 @@
 namespace Lantern.Core.Control;
 
 /// <summary>
-/// Shared, platform-independent speed limit value conversion and stepping.
-/// The value persisted by LANtern is decimal kilobytes per second.
+/// Speed limit entry values are always decimal MB/s. Persisted values remain
+/// decimal KB/s so older settings are preserved without migration.
 /// </summary>
 public static class SpeedLimitDisplay
 {
     public const int KilobytesPerMegabyte = 1_000;
 
     public static double ToDisplayValue(int kiloBytesPerSecond) =>
-        kiloBytesPerSecond >= KilobytesPerMegabyte
-            ? kiloBytesPerSecond / (double)KilobytesPerMegabyte
-            : Math.Max(0, kiloBytesPerSecond);
+        Math.Max(0, kiloBytesPerSecond) / (double)KilobytesPerMegabyte;
 
-    public static string GetUnit(int kiloBytesPerSecond) =>
-        kiloBytesPerSecond >= KilobytesPerMegabyte ? "MB/s" : "KB/s";
+    public static string GetUnit(int kiloBytesPerSecond) => "MB/s";
 
     public static int FromDisplayValue(double value, int previousKiloBytesPerSecond)
     {
@@ -23,10 +20,9 @@ public static class SpeedLimitDisplay
             return 0;
         }
 
-        var multiplier = previousKiloBytesPerSecond >= KilobytesPerMegabyte
-            ? KilobytesPerMegabyte
-            : 1D;
-        var converted = Math.Round(value * multiplier, MidpointRounding.AwayFromZero);
+        var converted = Math.Round(
+            value * KilobytesPerMegabyte,
+            MidpointRounding.AwayFromZero);
         return converted >= int.MaxValue ? int.MaxValue : (int)converted;
     }
 
