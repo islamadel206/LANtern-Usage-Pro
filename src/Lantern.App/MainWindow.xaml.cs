@@ -1561,7 +1561,6 @@ public partial class MainWindow : Window
             }
 
             await engine.DisposeAsync();
-            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             await FlushPendingSettingsChangesAsync();
             await SaveSettingsIfDirtyAsync();
             await SaveUsageNowAsync();
