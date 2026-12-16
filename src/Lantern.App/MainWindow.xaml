@@ -1036,6 +1036,7 @@
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="36" />
                                                         <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <Border Width="30"
                                                             Height="30"
@@ -1089,6 +1090,26 @@
                                                                        FontSize="9" />
                                                         </StackPanel>
                                                     </StackPanel>
+                                                    <Button Grid.Column="2"
+                                                            Width="28"
+                                                            Height="28"
+                                                            Margin="5,0,0,0"
+                                                            Padding="0"
+                                                            Background="{StaticResource InputBackground}"
+                                                            BorderBrush="{StaticResource Border}"
+                                                            BorderThickness="1"
+                                                            ToolTip="Open device details"
+                                                            AutomationProperties.Name="View device details"
+                                                            Click="DeviceDetailsButton_OnClick">
+                                                        <Path Width="13"
+                                                              Height="13"
+                                                              Data="M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,10 V16 M12,7 V7.1"
+                                                              Stroke="{StaticResource Accent}"
+                                                              StrokeThickness="1.7"
+                                                              StrokeStartLineCap="Round"
+                                                              StrokeEndLineCap="Round"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
                                                 </Grid>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
