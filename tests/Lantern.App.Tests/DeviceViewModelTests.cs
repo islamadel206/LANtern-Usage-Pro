@@ -462,11 +462,10 @@ public sealed class DeviceViewModelTests
                     var detailsWindow = new DeviceDetailsWindow(phoneB);
                     Assert.Same(phoneB, detailsWindow.DataContext);
                     Assert.Equal("Phone B — SentryLAN device details", detailsWindow.Title);
-                    Assert.IsType<TextBlock>(detailsWindow.FindName("IpAddressValue") ??
-                        detailsWindow.FindName("DeviceTypeLabelValue") ??
-                        detailsWindow.FindName("TodayUsageValue") ??
-                        detailsWindow.FindName("DownloadLimitValue") ??
-                        detailsWindow.FindName("CloseButton"));
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("IpAddressValue"));
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("TodayUsageValue"));
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("DownloadLimitValue"));
+                    Assert.IsType<Button>(detailsWindow.FindName("CloseButton"));
                     detailsWindow.Close();
 
                     var searchBox = Assert.IsType<TextBox>(window.FindName("DeviceSearchBox"));
