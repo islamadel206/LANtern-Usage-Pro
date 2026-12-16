@@ -24,11 +24,12 @@ use case.
 
 > [!IMPORTANT]
 > SentryLAN Control for Windows `v0.4.1` keeps the connected-device table and each device's
-> download/upload limits together on the Overview dashboard. The compact layout
-> reduces empty space, uses a unified midnight-blue/cyan/indigo palette, and keeps
-> the limit arrows inside each field. Clicking the window's **X** hides LANtern
-> in the notification area beside the clock; click its icon to restore it or
-> choose **Exit** to stop control and close safely. The Linux AppImage remains
+> download/upload limits together on the Overview dashboard. Speed caps are entered
+> in **Mbps** (5 means 5 megabits per second) and are scheduled independently for
+> each device and direction. The compact layout includes search, filters, sorting,
+> device details and daily use. Clicking the window's **X** hides SentryLAN in the
+> notification area beside the clock; click its icon to restore it or choose
+> **Exit** to stop control and close safely. The Linux AppImage remains
 > a separate upstream beta; **macOS is not supported.**
 
 ## Features
@@ -45,10 +46,11 @@ use case.
 - Search devices by name, device type, IP address or MAC address; filter by online state, pause state, active speed limits or mobile/tablet; sort by name, download speed, upload speed or today's usage.
 - Resize the device table to fit small device counts and retain an internal scroll area for larger networks.
 - Notify once when a device reaches its daily, weekly or monthly data quota, with the quota action shown in the notification.
-- Use a bounded native Npcap send queue for Windows forwarding when the installed capture stack supports it. Batches flush at 16 KiB or after at most 1 ms; ordinary packet injection remains as a fallback.
+- Schedule speed-limited packets with a bounded per-device, per-direction queue instead of dropping every packet that arrives while a token bucket is empty. The scheduler flushes each accepted frame at its due rate; queues are bounded to avoid unbounded memory growth.
+- Batch the final Windows packet injection through Npcap's native send queue where supported (16 KiB batch threshold, 1 ms maximum batch age), with ordinary packet injection as a fallback. Actual throughput still depends on the controller Wi-Fi adapter and Npcap driver.
 - Hide the main window to the notification area with the **X** button; left-click the tray icon to restore, or select **Exit** in its context menu to stop control and close safely.
 - The tray menu's **Exit** command saves settings and usage history, stops active LAN control, and then closes the application.
-- Use adaptive increments: speed caps step by 100 KB/s below 1 MB/s and 500 KB/s at or above 1 MB/s; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
+- Use adaptive increments: speed caps step by 0.2 Mbps below 10 Mbps and 1 Mbps at or above 10 Mbps; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
 - Pause and restore a device's IPv4 internet connection.
 - Observe domains through DNS queries, TLS server names, and plain HTTP host
   headers without decrypting private HTTPS content.
