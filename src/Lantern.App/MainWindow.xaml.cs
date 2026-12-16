@@ -41,6 +41,8 @@ public partial class MainWindow : Window
     private long settingsRevision;
     private readonly Dictionary<string, DeviceUsageViewModel> usageRowIndex =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> notifiedQuotaDevices =
+        new(StringComparer.OrdinalIgnoreCase);
     private readonly UsageChartChoice allDevicesChoice = new(null, "All devices");
     private DateTimeOffset lastUsageSave = DateTimeOffset.MinValue;
     private bool usageSaveInProgress;
@@ -978,6 +980,20 @@ public partial class MainWindow : Window
         RefreshDeviceListPresentation();
     }
 
+    private void DeviceDetailsButton_OnClick(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not Button { DataContext: DeviceViewModel device })
+        {
+            return;
+        }
+
+        var details = new DeviceDetailsWindow(device)
+        {
+            Owner = this,
+        };
+        details.ShowDialog();
+    }
+
     private bool FilterDevice(object item)
     {
         if (item is not DeviceViewModel device)
@@ -1480,6 +1496,24 @@ public partial class MainWindow : Window
         {
             var progress = policy.Usage.GetProgress(row.MacKey);
             row.Update(progress);
+            if (row.IsExceeded && notifiedQuotaDevices.Add(row.MacKey))
+            {
+                var message = $"{row.DisplayName}: {row.StatusText}.";
+                DetailStatusText.Text = message;
+                if (trayIcon is { Visible: true })
+                {
+                    trayIcon.ShowBalloonTip(
+                        4500,
+                        "SentryLAN — Data quota reached",
+                        message,
+                        System.Windows.Forms.ToolTipIcon.Warning);
+                }
+            }
+            else if (!row.IsExceeded)
+            {
+                notifiedQuotaDevices.Remove(row.MacKey);
+            }
+
             today += progress.Today;
             week += progress.Week;
             month += progress.Month;
