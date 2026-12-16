@@ -61,13 +61,12 @@ public sealed class DeviceViewModelTests
                     var success = Brush("Success").Color;
 
                     Assert.True(
-                        Math.Max(background.R, Math.Max(background.G, background.B)) -
-                        Math.Min(background.R, Math.Min(background.G, background.B)) <= 4,
-                        "The main canvas must remain neutral near-black rather than blue-tinted.");
+                        background.B > background.G && background.G > background.R,
+                        "The main canvas should use layered midnight-blue neutrals.");
                     Assert.True(
-                        accent.R > accent.G * 2 && accent.R > accent.B * 2,
-                        "The brand accent must be restrained crimson rather than teal or blue.");
-                    Assert.True(RelativeLuminance(accent) < 0.25);
+                        accent.G > accent.R && accent.B > accent.R,
+                        "The brand accent should be cyan rather than crimson.");
+                    Assert.True(RelativeLuminance(accent) < 0.55);
                     Assert.True(ContrastRatio(primaryText, background) >= 7);
                     Assert.True(ContrastRatio(secondaryText, background) >= 4.5);
                     Assert.Equal(accent, download);
