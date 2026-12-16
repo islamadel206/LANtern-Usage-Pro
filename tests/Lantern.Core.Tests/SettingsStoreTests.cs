@@ -187,6 +187,8 @@ public sealed class SettingsStoreTests
                     ["0E4F69CCE4F0"] = new DevicePreferences
                     {
                         LearnedHostName = "POCO-F6",
+                        DownloadLimitEnabled = true,
+                        UploadLimitEnabled = true,
                         DownloadKiloBytesPerSecond = 500,
                         UploadKiloBytesPerSecond = 100,
                     },
