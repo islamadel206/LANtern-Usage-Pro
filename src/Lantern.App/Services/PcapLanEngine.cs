@@ -518,7 +518,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     public async Task SetTrackAllDeviceUsageAsync(bool enabled)
     {
-        var clients = clientMappings.Mappings.ToArray();
+        var clients = GetKnownClientMappings();
         var previous = clients.ToDictionary(
             pair => pair.Key,
             pair => policy.GetInterceptionTargets(pair.Value.ToString()));
@@ -578,13 +578,19 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
     }
 
+    private KeyValuePair<IPAddress, PhysicalAddress>[] GetKnownClientMappings() =>
+        clientMappings.Mappings
+            .Concat(interceptedClients.Values)
+            .DistinctBy(pair => pair.Key)
+            .ToArray();
+
     private async Task ApplyDevicePolicyChangeAsync(
         string normalizedMac,
         Action applyChange,
         bool clearPendingFrames = false)
     {
         ArgumentNullException.ThrowIfNull(applyChange);
-        var clients = clientMappings.Mappings
+        var clients = GetKnownClientMappings()
             .Where(pair => string.Equals(
                 TrafficPolicy.NormalizeMac(pair.Value.ToString()),
                 normalizedMac,
