@@ -191,6 +191,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(DownloadLimitDisplayValue));
                 OnPropertyChanged(nameof(DownloadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
+                OnPropertyChanged(nameof(SpeedLimitStatus));
                 _ = changed(this);
             }
         }
@@ -264,6 +265,10 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 
     public bool HasActiveRule =>
         CanControl && (PauseInternet || DownloadLimit > 0 || UploadLimit > 0);
+
+    public bool HasSpeedLimit => DownloadLimit > 0 || UploadLimit > 0;
+
+    public string SpeedLimitStatus => HasSpeedLimit ? "Speed caps active" : "Unlimited";
 
     public long TodayUsageBytes
     {
