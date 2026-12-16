@@ -1030,7 +1030,7 @@
                                                                   Height="16"
                                                                   HorizontalAlignment="Center"
                                                                   VerticalAlignment="Center"
-                                                                  Data="{StaticResource IconDevice}"
+                                                                  Data="{Binding DeviceIconGeometry}"
                                                                   Stroke="{StaticResource Accent}"
                                                                   StrokeThickness="1.7"
                                                                   Stretch="Uniform" />
@@ -1836,7 +1836,22 @@
                                                                 </Style>
                                                             </Ellipse.Style>
                                                         </Ellipse>
-                                                        <TextBox MinWidth="180"
+                                                        <Border Width="28"
+                                                                 Height="28"
+                                                                 Margin="0,0,10,0"
+                                                                 CornerRadius="7"
+                                                                 Background="{StaticResource AccentDark}">
+                                                             <Path Width="15"
+                                                                   Height="15"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   Data="{Binding DeviceIconGeometry}"
+                                                                   Stroke="{StaticResource Accent}"
+                                                                   StrokeThickness="1.5"
+                                                                   StrokeLineJoin="Round"
+                                                                   Stretch="Uniform" />
+                                                         </Border>
+                                                         <TextBox MinWidth="180"
                                                                  MaxWidth="460"
                                                                  Padding="0"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
@@ -1875,6 +1890,7 @@
 
                                             <ItemsControl Margin="-6,16,-6,0"
                                                           ItemsSource="{Binding Periods}"
+                                                          IsEnabled="{Binding CanEditQuota}"
                                                           Focusable="False">
                                                 <ItemsControl.ItemsPanel>
                                                     <ItemsPanelTemplate>
@@ -1918,7 +1934,7 @@
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
 
-                                            <WrapPanel Margin="0,14,0,0">
+                                            <WrapPanel Margin="0,14,0,0" IsEnabled="{Binding CanEditQuota}">
                                                 <CheckBox Margin="0,0,24,6"
                                                           VerticalAlignment="Center"
                                                           Style="{StaticResource SwitchCheckBoxStyle}"
@@ -1927,16 +1943,46 @@
                                                           ToolTip="Off: the device loses internet when a quota is used up. On: it stays online at the speed on the right." />
                                                 <StackPanel Margin="0,0,0,6" Orientation="Horizontal">
                                                     <TextBlock VerticalAlignment="Center" Text="Speed when full" Foreground="{StaticResource SecondaryText}" FontSize="11" />
-                                                    <Border Width="110"
+                                                    <Border Width="160"
                                                             Height="32"
                                                             Margin="10,0,6,0"
                                                             IsEnabled="{Binding ThrottleInsteadOfBlock}"
                                                             Style="{StaticResource LimitEditorBorderStyle}">
-                                                        <TextBox Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Speed in KB/s once a quota is used up. 0 cuts the device off instead."
-                                                                 Text="{Binding ThrottleKiloBytesPerSecond, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="1" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="20" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBox x:Name="ThrottleLimitEditor"
+                                                                     Style="{StaticResource CompactLimitTextBoxStyle}"
+                                                                     ToolTip="Under 1 MB/s the value is shown in KB/s."
+                                                                     Text="{Binding ThrottleSpeedDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                            <Border Grid.Column="1" Margin="0,7" Background="{StaticResource Border}" />
+                                                            <TextBlock x:Name="ThrottleLimitUnitText"
+                                                                       Grid.Column="2"
+                                                                       Margin="5,0,5,0"
+                                                                       VerticalAlignment="Center"
+                                                                       Text="{Binding ThrottleSpeedUnit}"
+                                                                       Foreground="{StaticResource SecondaryText}"
+                                                                       FontSize="10" />
+                                                            <StackPanel Grid.Column="3" Margin="0,2,2,2" VerticalAlignment="Center">
+                                                                <Button x:Name="QuotaSpeedStepUpButton"
+                                                                        Style="{StaticResource LimitStepButtonStyle}"
+                                                                        Tag="Up"
+                                                                        ToolTip="Increase speed"
+                                                                        Content="▲"
+                                                                        Click="QuotaThrottleStepButton_OnClick" />
+                                                                <Button x:Name="QuotaSpeedStepDownButton"
+                                                                        Style="{StaticResource LimitStepButtonStyle}"
+                                                                        Tag="Down"
+                                                                        ToolTip="Decrease speed"
+                                                                        Content="▼"
+                                                                        Click="QuotaThrottleStepButton_OnClick" />
+                                                            </StackPanel>
+                                                        </Grid>
                                                     </Border>
-                                                    <TextBlock VerticalAlignment="Center" Text="KB/s" Foreground="{StaticResource SecondaryText}" FontSize="11" />
                                                 </StackPanel>
                                             </WrapPanel>
                                         </StackPanel>
@@ -2021,7 +2067,7 @@
                                                               Height="16"
                                                               HorizontalAlignment="Center"
                                                               VerticalAlignment="Center"
-                                                              Data="{StaticResource IconDevice}"
+                                                              Data="{Binding DeviceIconGeometry}"
                                                               Stroke="{StaticResource Accent}"
                                                               StrokeThickness="1.7"
                                                               StrokeLineJoin="Round"
@@ -2092,8 +2138,8 @@
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Enter MB/s. 0 means full available speed with no cap."
-                                                                 Text="{Binding DownloadLimitMegabytesPerSecond, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
+                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
+                                                                 Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
@@ -2101,7 +2147,7 @@
                                                                    Grid.Column="2"
                                                                    Margin="5,0,5,0"
                                                                    VerticalAlignment="Center"
-                                                                   Text="MB/s"
+                                                                   Text="{Binding DownloadLimitUnit}"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
                                                         <StackPanel Grid.Column="3"
@@ -2110,13 +2156,13 @@
                                                             <Button x:Name="LimitStepUpButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="DownloadUp"
-                                                                    ToolTip="Increase by 0.5 MB/s"
+                                                                    ToolTip="Increase speed"
                                                                     Content="▲"
                                                                     Click="LimitStepButton_OnClick" />
                                                             <Button x:Name="LimitStepDownButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="DownloadDown"
-                                                                    ToolTip="Decrease by 0.5 MB/s"
+                                                                    ToolTip="Decrease speed"
                                                                     Content="▼"
                                                                     Click="LimitStepButton_OnClick" />
                                                         </StackPanel>
@@ -2141,8 +2187,8 @@
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Enter MB/s. 0 means full available speed with no cap."
-                                                                 Text="{Binding UploadLimitMegabytesPerSecond, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
+                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
+                                                                 Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
@@ -2150,7 +2196,7 @@
                                                                    Grid.Column="2"
                                                                    Margin="5,0,5,0"
                                                                    VerticalAlignment="Center"
-                                                                   Text="MB/s"
+                                                                   Text="{Binding UploadLimitUnit}"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
                                                         <StackPanel Grid.Column="3"

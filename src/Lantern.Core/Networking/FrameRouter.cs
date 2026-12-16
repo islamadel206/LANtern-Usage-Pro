@@ -99,7 +99,7 @@ public sealed class FrameRouter
                 uploadClientMac,
                 TrafficDirection.Upload,
                 gatewayMac,
-                ipv4.TransportPayloadLength,
+                ipv4.NetworkByteLength,
                 observation,
                 transportFlow);
         }
@@ -113,7 +113,7 @@ public sealed class FrameRouter
                 downloadClientMac,
                 TrafficDirection.Download,
                 downloadClientMac,
-                ipv4.TransportPayloadLength,
+                ipv4.NetworkByteLength,
                 null,
                 transportFlow);
         }

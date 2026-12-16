@@ -26,7 +26,8 @@ public readonly record struct Ipv4FrameInfo(
     PhysicalAddress DestinationMac,
     IPAddress Source,
     IPAddress Destination,
-    int TransportPayloadLength);
+    int TransportPayloadLength,
+    int NetworkByteLength);
 
 public static class EthernetFrameCodec
 {
@@ -170,7 +171,8 @@ public static class EthernetFrameCodec
             new PhysicalAddress(frame[..6].ToArray()),
             new IPAddress(frame.Slice(payloadOffset + 12, 4)),
             new IPAddress(frame.Slice(payloadOffset + 16, 4)),
-            GetTransportPayloadLength(frame, payloadOffset, headerLength, networkLength));
+            GetTransportPayloadLength(frame, payloadOffset, headerLength, networkLength),
+            networkLength);
         return true;
     }
 

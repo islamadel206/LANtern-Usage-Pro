@@ -855,6 +855,19 @@ public partial class MainWindow : Window
     {
         var activeProfile = AdapterSelector.SelectedItem as AdapterProfile;
         var now = DateTimeOffset.UtcNow;
+        if (activeProfile is not null)
+        {
+            var localMacKey = activeProfile.LocalMac.ToString();
+            settings.Devices.TryGetValue(localMacKey, out var localPreferences);
+            registry.Observe(
+                activeProfile.LocalAddress,
+                activeProfile.LocalMac,
+                now,
+                string.IsNullOrWhiteSpace(localPreferences?.Alias)
+                    ? Dns.GetHostName()
+                    : localPreferences.Alias);
+        }
+
         var view = CollectionViewSource.GetDefaultView(Devices);
         var editableView = view as IEditableCollectionView;
         var canMutateView = DeviceListRefreshPolicy.ShouldRefresh(
@@ -864,18 +877,15 @@ public partial class MainWindow : Window
         var visibleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var snapshot in registry.TakeSnapshot(now))
         {
-            if (activeProfile is not null &&
-                (snapshot.IpAddress.Equals(activeProfile.LocalAddress) ||
-                 snapshot.MacAddress.Equals(activeProfile.LocalMac)))
-            {
-                continue;
-            }
-
-            var key = snapshot.MacAddress.ToString();
-            settings.Devices.TryGetValue(key, out var preferences);
+            var isLocalDevice = activeProfile is not null &&
+                                (snapshot.IpAddress.Equals(activeProfile.LocalAddress) ||
+                                 snapshot.MacAddress.Equals(activeProfile.LocalMac));
             var isGateway = activeProfile is not null &&
                             snapshot.IpAddress.Equals(activeProfile.GatewayAddress);
-            var presence = isGateway
+            var isProtectedDevice = isLocalDevice || isGateway;
+            var key = snapshot.MacAddress.ToString();
+            settings.Devices.TryGetValue(key, out var preferences);
+            var presence = isProtectedDevice
                 ? DevicePresence.Online
                 : DevicePresencePolicy.Classify(snapshot.LastSeen, now);
             if (presence == DevicePresence.Hidden)
@@ -884,7 +894,7 @@ public partial class MainWindow : Window
             }
 
             visibleKeys.Add(key);
-            if (!isGateway)
+            if (!isProtectedDevice)
             {
                 preferences ??= settings.Devices[key] = new DevicePreferences();
                 var currentIp = snapshot.IpAddress.ToString();
@@ -906,14 +916,23 @@ public partial class MainWindow : Window
                 viewModel.Initialize(
                     snapshot,
                     preferences,
-                    isGateway,
-                    isGateway ? "Gateway — protected" : "Online");
+                    isProtectedDevice,
+                    isLocalDevice
+                        ? "This computer · local traffic only"
+                        : isGateway ? "Gateway — protected" : "Online",
+                    isLocalDevice);
                 deviceIndex[key] = viewModel;
                 Devices.Add(viewModel);
             }
             else
             {
                 viewModel.Update(snapshot, preferences?.Alias);
+                viewModel.SetDeviceRole(
+                    isProtectedDevice,
+                    isLocalDevice
+                        ? "This computer · local traffic only"
+                        : isGateway ? "Gateway — protected" : "Online",
+                    isLocalDevice);
             }
 
             viewModel.SetPresence(presence == DevicePresence.Online);
@@ -1178,6 +1197,11 @@ public partial class MainWindow : Window
 
     private async Task OnUsageQuotaChangedAsync(DeviceUsageViewModel row)
     {
+        if (row.IsLocalDevice)
+        {
+            return;
+        }
+
         var preferences = settings.Devices.TryGetValue(row.MacKey, out var existing)
             ? existing
             : settings.Devices[row.MacKey] = new DevicePreferences();
@@ -1203,10 +1227,11 @@ public partial class MainWindow : Window
     private void SyncUsageRows()
     {
         var protectedKeys = new HashSet<string>(
-            Devices.Where(device => device.IsProtected).Select(device => device.MacKey),
+            Devices.Where(device => device.IsProtected && !device.IsLocalDevice)
+                .Select(device => device.MacKey),
             StringComparer.OrdinalIgnoreCase);
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var device in Devices.Where(device => device.CanControl))
+        foreach (var device in Devices.Where(device => device.CanControl || device.IsLocalDevice))
         {
             keys.Add(device.MacKey);
         }
@@ -1233,6 +1258,9 @@ public partial class MainWindow : Window
                     key,
                     OnUsageQuotaChangedAsync,
                     TrackUsageDeviceRenameAsync);
+                row.SetLocalDevice(
+                    deviceIndex.TryGetValue(key, out var localDevice) &&
+                    localDevice.IsLocalDevice);
                 settings.Devices.TryGetValue(key, out var saved);
                 row.LoadQuota(
                     saved?.DailyQuotaGb ?? 0,
@@ -1261,6 +1289,12 @@ public partial class MainWindow : Window
             }
         }
 
+        foreach (var pair in usageRowIndex)
+        {
+            deviceIndex.TryGetValue(pair.Key, out var currentDevice);
+            pair.Value.SetLocalDevice(currentDevice?.IsLocalDevice == true);
+        }
+
         // Do not rewrite names while the person is typing one.
         if (!canMutate)
         {
@@ -1271,6 +1305,7 @@ public partial class MainWindow : Window
         {
             settings.Devices.TryGetValue(pair.Key, out var saved);
             deviceIndex.TryGetValue(pair.Key, out var liveDevice);
+            pair.Value.SetLocalDevice(liveDevice?.IsLocalDevice == true);
             var name = saved?.Alias
                        ?? liveDevice?.DisplayName
                        ?? saved?.LearnedHostName
@@ -1606,24 +1641,40 @@ public partial class MainWindow : Window
             editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
         }
 
-        const double step = 0.5D;
         switch (action)
         {
             case "DownloadUp":
-                device.DownloadLimitMegabytesPerSecond += step;
+                device.AdjustDownloadLimit(1);
                 break;
             case "DownloadDown":
-                device.DownloadLimitMegabytesPerSecond =
-                    Math.Max(0, device.DownloadLimitMegabytesPerSecond - step);
+                device.AdjustDownloadLimit(-1);
                 break;
             case "UploadUp":
-                device.UploadLimitMegabytesPerSecond += step;
+                device.AdjustUploadLimit(1);
                 break;
             case "UploadDown":
-                device.UploadLimitMegabytesPerSecond =
-                    Math.Max(0, device.UploadLimitMegabytesPerSecond - step);
+                device.AdjustUploadLimit(-1);
                 break;
         }
+    }
+
+    private void QuotaThrottleStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not Button button ||
+            button.Tag is not string action ||
+            button.DataContext is not DeviceUsageViewModel device ||
+            !device.CanEditQuota)
+        {
+            return;
+        }
+
+        if (FindAncestor<Grid>(button) is { } editorGrid &&
+            FindVisualChild<TextBox>(editorGrid) is { } editor)
+        {
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
+        device.AdjustThrottleSpeed(action == "Up" ? 1 : -1);
     }
 
     private static T? FindAncestor<T>(DependencyObject? node)

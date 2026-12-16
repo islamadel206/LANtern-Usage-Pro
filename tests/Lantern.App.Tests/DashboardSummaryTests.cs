@@ -67,6 +67,36 @@ public sealed class DashboardSummaryTests
     }
 
     [Fact]
+    public void From_IncludesLocalComputerTrafficWithoutCountingItAsAnotherClient()
+    {
+        var localComputer = CreateDevice(
+            "345A6063C052",
+            "192.168.31.10",
+            "ISLAM-LAPTOP",
+            12_000,
+            4_000,
+            isProtected: true,
+            preferences: null,
+            isLocalDevice: true);
+        var phone = CreateDevice(
+            "0E4F69CCE4F0",
+            "192.168.31.213",
+            "POCO-F6",
+            2_000,
+            400,
+            isProtected: false,
+            preferences: null);
+
+        var summary = DashboardSummary.From([localComputer, phone]);
+
+        Assert.Equal(1, summary.ConnectedDevices);
+        Assert.Equal(14_000, summary.DownloadBytesPerSecond);
+        Assert.Equal(4_400, summary.UploadBytesPerSecond);
+        Assert.Equal("ISLAM-LAPTOP", summary.TopDeviceName);
+        Assert.Equal(2, summary.DeviceTraffic.Count);
+    }
+
+    [Fact]
     public void From_HandlesAnEmptyDeviceList()
     {
         var summary = DashboardSummary.From([]);
@@ -115,7 +145,8 @@ public sealed class DashboardSummaryTests
         double download,
         double upload,
         bool isProtected,
-        DevicePreferences? preferences)
+        DevicePreferences? preferences,
+        bool isLocalDevice = false)
     {
         var now = DateTimeOffset.Parse("2026-07-31T00:00:00Z");
         var snapshot = new DeviceSnapshot(
@@ -131,7 +162,9 @@ public sealed class DashboardSummaryTests
             snapshot,
             preferences,
             isProtected,
-            isProtected ? "Gateway — protected" : "Online");
+            isLocalDevice ? "This computer · local traffic only" :
+                isProtected ? "Gateway — protected" : "Online",
+            isLocalDevice);
         return viewModel;
     }
 }

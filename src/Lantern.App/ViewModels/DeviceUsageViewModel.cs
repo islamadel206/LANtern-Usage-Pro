@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Media;
 using Lantern.Core.Usage;
 
 namespace Lantern.App.ViewModels;
@@ -103,6 +104,8 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
     private double monthlyQuotaGb;
     private bool throttleInsteadOfBlock;
     private int throttleKiloBytesPerSecond;
+    private bool isLocalDevice;
+    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
 
     public DeviceUsageViewModel(
         string macKey,
@@ -126,6 +129,10 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<UsagePeriodViewModel> Periods { get; }
 
+    public DeviceIconKind DeviceType => deviceIconKind;
+
+    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
+
     /// <summary>The device name. Typing a new one saves it as the device's alias.</summary>
     public string DisplayName
     {
@@ -141,6 +148,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
             displayName = trimmed;
             OnPropertyChanged();
+            RefreshDeviceIcon();
             _ = renamed(this, trimmed);
         }
     }
@@ -196,7 +204,51 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
     public int ThrottleKiloBytesPerSecond
     {
         get => throttleKiloBytesPerSecond;
-        set => SetQuotaField(ref throttleKiloBytesPerSecond, Math.Clamp(value, 0, 10_000_000));
+        set
+        {
+            if (SetField(ref throttleKiloBytesPerSecond, Math.Clamp(value, 0, 10_000_000)))
+            {
+                OnPropertyChanged(nameof(ThrottleSpeedDisplayValue));
+                OnPropertyChanged(nameof(ThrottleSpeedUnit));
+                _ = changed(this);
+            }
+        }
+    }
+
+    public double ThrottleSpeedDisplayValue
+    {
+        get => SpeedLimitDisplay.ToDisplayValue(throttleKiloBytesPerSecond);
+        set => ThrottleKiloBytesPerSecond =
+            SpeedLimitDisplay.FromDisplayValue(value, throttleKiloBytesPerSecond);
+    }
+
+    public string ThrottleSpeedUnit =>
+        SpeedLimitDisplay.GetUnit(throttleKiloBytesPerSecond);
+
+    public bool IsLocalDevice
+    {
+        get => isLocalDevice;
+        private set
+        {
+            if (SetField(ref isLocalDevice, value))
+            {
+                OnPropertyChanged(nameof(CanEditQuota));
+                RefreshDeviceIcon();
+            }
+        }
+    }
+
+    public bool CanEditQuota => !IsLocalDevice;
+
+    public void SetLocalDevice(bool value) => IsLocalDevice = value;
+
+    public void AdjustThrottleSpeed(int direction)
+    {
+        if (CanEditQuota)
+        {
+            ThrottleKiloBytesPerSecond =
+                SpeedLimitDisplay.Adjust(throttleKiloBytesPerSecond, direction);
+        }
     }
 
     public QuotaAction Action =>
@@ -222,6 +274,8 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
         OnPropertyChanged(nameof(ThrottleInsteadOfBlock));
         OnPropertyChanged(nameof(ThrottleKiloBytesPerSecond));
+        OnPropertyChanged(nameof(ThrottleSpeedDisplayValue));
+        OnPropertyChanged(nameof(ThrottleSpeedUnit));
     }
 
     /// <summary>Updates what is shown about the device (not the name while it is being edited).</summary>
@@ -233,8 +287,20 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayName));
         }
 
+        RefreshDeviceIcon();
         Details = string.IsNullOrWhiteSpace(ip) ? mac : $"{ip}   ·   {mac}";
         IsOnline = online;
+    }
+
+    private void RefreshDeviceIcon()
+    {
+        var next = DeviceIconCatalog.Classify(displayName, IsLocalDevice);
+        if (next != deviceIconKind)
+        {
+            deviceIconKind = next;
+            OnPropertyChanged(nameof(DeviceType));
+            OnPropertyChanged(nameof(DeviceIconGeometry));
+        }
     }
 
     public void Update(QuotaProgress progress)
@@ -248,7 +314,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             QuotaState.Blocked =>
                 $"Cut off: {PeriodName(progress.Enforcement.Period)} quota used up",
             QuotaState.Throttled =>
-                $"Slowed to {progress.Enforcement.ThrottleKiloBytesPerSecond} KB/s: {PeriodName(progress.Enforcement.Period)} quota used up",
+                $"Slowed to {SpeedLimitDisplay.ToDisplayValue(progress.Enforcement.ThrottleKiloBytesPerSecond):0.##} {SpeedLimitDisplay.GetUnit(progress.Enforcement.ThrottleKiloBytesPerSecond)}: {PeriodName(progress.Enforcement.Period)} quota used up",
             _ => progress.Quota.HasLimit ? "Within quota" : "No limit set",
         };
     }

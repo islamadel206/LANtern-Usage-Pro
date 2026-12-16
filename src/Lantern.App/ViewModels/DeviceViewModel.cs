@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Media;
 using Lantern.Core.Devices;
 using Lantern.Core.Settings;
 
@@ -22,6 +23,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private int uploadLimit;
     private bool pauseInternet;
     private bool isProtected;
+    private bool isLocalDevice;
+    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
     private bool isOnline = true;
     private string protectedReason = string.Empty;
 
@@ -54,11 +57,16 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref displayName, value))
             {
                 OnPropertyChanged(nameof(EditableName));
+                RefreshDeviceIcon();
             }
         }
     }
 
     public string? Alias => alias;
+
+    public DeviceIconKind DeviceType => deviceIconKind;
+
+    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
 
     public string EditableName
     {
@@ -122,6 +130,30 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         set => UploadLimit = ToKiloBytesPerSecond(value);
     }
 
+    /// <summary>Current download cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
+    public double DownloadLimitDisplayValue
+    {
+        get => SpeedLimitDisplay.ToDisplayValue(downloadLimit);
+        set => DownloadLimit = SpeedLimitDisplay.FromDisplayValue(value, downloadLimit);
+    }
+
+    public string DownloadLimitUnit => SpeedLimitDisplay.GetUnit(downloadLimit);
+
+    /// <summary>Current upload cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
+    public double UploadLimitDisplayValue
+    {
+        get => SpeedLimitDisplay.ToDisplayValue(uploadLimit);
+        set => UploadLimit = SpeedLimitDisplay.FromDisplayValue(value, uploadLimit);
+    }
+
+    public string UploadLimitUnit => SpeedLimitDisplay.GetUnit(uploadLimit);
+
+    public void AdjustDownloadLimit(int direction) =>
+        DownloadLimit = SpeedLimitDisplay.Adjust(downloadLimit, direction);
+
+    public void AdjustUploadLimit(int direction) =>
+        UploadLimit = SpeedLimitDisplay.Adjust(uploadLimit, direction);
+
     public int DownloadLimit
     {
         get => downloadLimit;
@@ -130,6 +162,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref downloadLimit, Math.Max(0, value)))
             {
                 OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
+                OnPropertyChanged(nameof(DownloadLimitDisplayValue));
+                OnPropertyChanged(nameof(DownloadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
                 _ = changed(this);
             }
@@ -144,6 +178,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref uploadLimit, Math.Max(0, value)))
             {
                 OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
+                OnPropertyChanged(nameof(UploadLimitDisplayValue));
+                OnPropertyChanged(nameof(UploadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
                 _ = changed(this);
             }
@@ -176,7 +212,20 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool CanControl => !IsProtected;
+    public bool IsLocalDevice
+    {
+        get => isLocalDevice;
+        private set
+        {
+            if (SetField(ref isLocalDevice, value))
+            {
+                OnPropertyChanged(nameof(CanControl));
+                OnPropertyChanged(nameof(HasActiveRule));
+            }
+        }
+    }
+
+    public bool CanControl => !IsProtected && !IsLocalDevice;
 
     public bool IsOnline
     {
@@ -197,8 +246,10 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         DeviceSnapshot snapshot,
         DevicePreferences? preferences,
         bool isProtectedDevice,
-        string protectedDeviceReason)
+        string protectedDeviceReason,
+        bool isLocalDevice = false)
     {
+        IsLocalDevice = isLocalDevice;
         MacKey = snapshot.MacAddress.ToString();
         MacAddress = FormatMac(MacKey);
         alias = string.IsNullOrWhiteSpace(preferences?.Alias) ? null : preferences.Alias.Trim();
@@ -213,6 +264,10 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(UploadLimit));
         OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
         OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
+        OnPropertyChanged(nameof(DownloadLimitDisplayValue));
+        OnPropertyChanged(nameof(DownloadLimitUnit));
+        OnPropertyChanged(nameof(UploadLimitDisplayValue));
+        OnPropertyChanged(nameof(UploadLimitUnit));
         OnPropertyChanged(nameof(PauseInternet));
         OnPropertyChanged(nameof(HasActiveRule));
         IsProtected = isProtectedDevice;
@@ -233,11 +288,38 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             ? snapshot.HostName
             : $"Device {IpAddress}";
         DisplayName = this.alias ?? automaticName;
+        RefreshDeviceIcon();
         DownloadBytesPerSecond = snapshot.DownloadBytesPerSecond;
         UploadBytesPerSecond = snapshot.UploadBytesPerSecond;
         DownloadRate = FormatRate(snapshot.DownloadBytesPerSecond);
         UploadRate = FormatRate(snapshot.UploadBytesPerSecond);
         TotalRate = snapshot.TotalBytesPerSecond;
+    }
+
+    private void RefreshDeviceIcon()
+    {
+        var name = string.Join(
+            " ",
+            new[] { alias, automaticName, displayName }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+        var next = DeviceIconCatalog.Classify(name, IsLocalDevice);
+        if (next != deviceIconKind)
+        {
+            deviceIconKind = next;
+            OnPropertyChanged(nameof(DeviceType));
+            OnPropertyChanged(nameof(DeviceIconGeometry));
+        }
+    }
+
+    public void SetDeviceRole(
+        bool isProtectedDevice,
+        string protectedDeviceReason,
+        bool isLocalDevice = false)
+    {
+        IsLocalDevice = isLocalDevice;
+        IsProtected = isProtectedDevice;
+        ProtectedReason = protectedDeviceReason;
+        RefreshDeviceIcon();
     }
 
     public void SetPresence(bool online)

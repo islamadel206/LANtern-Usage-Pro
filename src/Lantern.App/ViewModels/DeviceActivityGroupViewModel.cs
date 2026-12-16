@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Media;
 
 namespace Lantern.App.ViewModels;
 
@@ -9,12 +10,14 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     private string deviceName;
     private string ipAddress;
     private bool isExpanded;
+    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
 
     public DeviceActivityGroupViewModel(string macKey, string deviceName, string ipAddress)
     {
         MacKey = macKey;
         this.deviceName = deviceName;
         this.ipAddress = ipAddress;
+        RefreshDeviceIcon();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -26,6 +29,10 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
         get => deviceName;
         private set => SetField(ref deviceName, value);
     }
+
+    public DeviceIconKind DeviceType => deviceIconKind;
+
+    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
 
     public string IpAddress
     {
@@ -58,6 +65,18 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     {
         DeviceName = latestDeviceName;
         IpAddress = latestIpAddress;
+        RefreshDeviceIcon();
+    }
+
+    private void RefreshDeviceIcon()
+    {
+        var next = DeviceIconCatalog.Classify(DeviceName);
+        if (next != deviceIconKind)
+        {
+            deviceIconKind = next;
+            OnPropertyChanged(nameof(DeviceType));
+            OnPropertyChanged(nameof(DeviceIconGeometry));
+        }
     }
 
     public void AddDomain(DeviceActivityViewModel activity)

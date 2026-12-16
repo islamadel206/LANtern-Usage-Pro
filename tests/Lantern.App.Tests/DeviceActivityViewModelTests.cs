@@ -40,6 +40,23 @@ public sealed class DeviceActivityViewModelTests
     }
 
     [Fact]
+    public void DeviceGroupIcon_ChangesWhenItsDiscoveredNameChanges()
+    {
+        var group = new DeviceActivityGroupViewModel(
+            "E261190DBD54",
+            "Unidentified device",
+            "192.168.31.61");
+        Assert.Equal(DeviceIconKind.Unknown, group.DeviceType);
+
+        group.UpdateIdentity("Living-Room-TV", "192.168.31.61");
+
+        Assert.Equal(DeviceIconKind.Television, group.DeviceType);
+        Assert.Same(
+            DeviceIconCatalog.GetGeometry(DeviceIconKind.Television),
+            group.DeviceIconGeometry);
+    }
+
+    [Fact]
     public void Observe_AggregatesRepeatedVisitsAndRefreshesDeviceIdentity()
     {
         var firstSeen = DateTimeOffset.Parse("2026-08-01T12:00:00Z");

@@ -256,6 +256,13 @@ public sealed class DeviceViewModelTests
                     var deviceColumn = Assert.IsType<DataGridTemplateColumn>(deviceGrid.Columns[0]);
                     var deviceIdentity = Assert.IsType<Grid>(deviceColumn.CellTemplate!.LoadContent());
                     Assert.Equal(new GridLength(36), deviceIdentity.ColumnDefinitions[0].Width);
+                    var deviceIconBorder = Assert.IsType<Border>(deviceIdentity.Children[0]);
+                    var deviceIcon = Assert.IsType<System.Windows.Shapes.Path>(deviceIconBorder.Child);
+                    var deviceIconBinding = Assert.IsType<Binding>(
+                        BindingOperations.GetBinding(
+                            deviceIcon,
+                            System.Windows.Shapes.Path.DataProperty));
+                    Assert.Equal("DeviceIconGeometry", deviceIconBinding.Path.Path);
                     var deviceNameEditor = Assert.IsType<TextBox>(
                         deviceIdentity.FindName("DeviceNameEditor"));
                     Assert.Equal(18, deviceNameEditor.Height);

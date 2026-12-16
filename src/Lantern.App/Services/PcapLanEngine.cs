@@ -97,6 +97,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
         resolvedNameClaims.Reset(rejectedResolvedNames);
         resolvingNames.Clear();
         registry.BeginSession();
+        registry.Observe(
+            adapter.LocalAddress,
+            adapter.LocalMac,
+            DateTimeOffset.UtcNow,
+            GetKnownHostName(adapter.LocalMac) ?? Dns.GetHostName());
         var clients = clientMappings.Mappings;
         restoring = false;
         backgroundFailure = null;
@@ -545,6 +550,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
             return;
         }
 
+        ObserveControllerTraffic(bytes);
+        ObserveMdnsDeviceName(bytes);
+
         if (DhcpHostNameParser.TryParse(bytes, out var dhcpHost))
         {
             registry.SetHostName(dhcpHost.MacAddress, dhcpHost.HostName);
@@ -639,11 +647,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
 
         var netBiosTask = NetBiosNameResolver.ResolveAsync(address);
-        var mdnsTask = MdnsNameResolver.ResolveAsync(address);
+        var mdnsTask = MdnsNameResolver.ResolveAsync(address, profile?.LocalAddress);
         var dnsTask = ResolveDnsNameAsync(address);
         await Task.WhenAll(netBiosTask, mdnsTask, dnsTask);
-        foreach (var name in new[] { netBiosTask.Result, mdnsTask.Result, dnsTask.Result })
+        string? duplicateDisplayName = null;
+        foreach (var name in new[] { mdnsTask.Result, netBiosTask.Result, dnsTask.Result })
         {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
             if (resolvedNameClaims.TryClaim(
                     mac,
                     name,
@@ -660,6 +674,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
                 return;
             }
+
+            // The same visible name is valid for different phones or TVs.
+            // Keep it on the device row, but don't use it as a unique MAC migration key.
+            duplicateDisplayName ??= name.Trim();
+        }
+
+        if (duplicateDisplayName is not null)
+        {
+            registry.SetHostName(mac, duplicateDisplayName);
         }
     }
 
@@ -677,6 +700,112 @@ public sealed class PcapLanEngine : IAsyncDisposable
         {
             return null;
         }
+    }
+
+    private void ObserveControllerTraffic(ReadOnlySpan<byte> frame)
+    {
+        var activeProfile = profile;
+        if (activeProfile is null ||
+            !EthernetFrameCodec.TryParseIpv4(frame, out var ipv4))
+        {
+            return;
+        }
+
+        TrafficDirection? direction = null;
+        if (ipv4.Source.Equals(activeProfile.LocalAddress) &&
+            ipv4.SourceMac.Equals(activeProfile.LocalMac))
+        {
+            direction = TrafficDirection.Upload;
+        }
+        else if (ipv4.Destination.Equals(activeProfile.LocalAddress) &&
+                 ipv4.DestinationMac.Equals(activeProfile.LocalMac))
+        {
+            direction = TrafficDirection.Download;
+        }
+
+        if (direction is not { } trafficDirection)
+        {
+            return;
+        }
+
+        // NetworkByteLength excludes Ethernet framing and includes IP/TCP/UDP headers.
+        var byteCount = Math.Max(0, ipv4.NetworkByteLength);
+        if (byteCount == 0)
+        {
+            return;
+        }
+
+        registry.RecordTraffic(activeProfile.LocalMac, trafficDirection, byteCount);
+        policy.Usage.Record(
+            activeProfile.LocalMac.ToString(),
+            trafficDirection,
+            byteCount);
+    }
+
+    private void ObserveMdnsDeviceName(ReadOnlySpan<byte> frame)
+    {
+        var activeProfile = profile;
+        if (activeProfile is null ||
+            !EthernetFrameCodec.TryParseIpv4(frame, out var ipv4) ||
+            !MdnsDeviceNameParser.TryParse(frame, out var candidate) ||
+            !IsInSubnet(ipv4.Source, activeProfile.LocalAddress, activeProfile.PrefixLength) ||
+            ipv4.Source.Equals(activeProfile.LocalAddress) ||
+            ipv4.Source.Equals(activeProfile.GatewayAddress) ||
+            ipv4.SourceMac.Equals(activeProfile.LocalMac) ||
+            IsZeroOrBroadcast(ipv4.SourceMac))
+        {
+            return;
+        }
+
+        var uniqueIdentity = resolvedNameClaims.TryClaim(
+            ipv4.SourceMac,
+            candidate,
+            out var acceptedName,
+            out var isNewClaim);
+        var visibleName = uniqueIdentity ? acceptedName : candidate;
+
+        var now = DateTimeOffset.UtcNow;
+        clientMappings.Upsert(ipv4.Source, ipv4.SourceMac);
+        frameRouter?.UpdateClient(ipv4.Source, ipv4.SourceMac);
+        registry.Observe(ipv4.Source, ipv4.SourceMac, now, visibleName);
+        if (uniqueIdentity && isNewClaim)
+        {
+            DeviceIdentityLearned?.Invoke(
+                this,
+                new DeviceIdentityLearnedEventArgs(ipv4.SourceMac, acceptedName));
+        }
+    }
+
+    private static bool IsInSubnet(
+        IPAddress address,
+        IPAddress localAddress,
+        int prefixLength)
+    {
+        var addressBytes = address.GetAddressBytes();
+        var localBytes = localAddress.GetAddressBytes();
+        if (addressBytes.Length != 4 || localBytes.Length != 4)
+        {
+            return false;
+        }
+
+        var bits = Math.Clamp(prefixLength, 0, 32);
+        var wholeBytes = bits / 8;
+        var remainingBits = bits % 8;
+        for (var index = 0; index < wholeBytes; index++)
+        {
+            if (addressBytes[index] != localBytes[index])
+            {
+                return false;
+            }
+        }
+
+        if (remainingBits == 0)
+        {
+            return true;
+        }
+
+        var mask = (byte)(0xff << (8 - remainingBits));
+        return (addressBytes[wholeBytes] & mask) == (localBytes[wholeBytes] & mask);
     }
 
     private string? GetKnownHostName(PhysicalAddress macAddress)

@@ -22,20 +22,25 @@ public sealed record DashboardSummary(
 
     public static DashboardSummary From(IEnumerable<DeviceViewModel> devices)
     {
-        var clients = devices.Where(device => device.CanControl).ToArray();
-        var topDevice = clients
+        var observedDevices = devices
+            .Where(device => device.CanControl || device.IsLocalDevice)
+            .ToArray();
+        var controllableClients = observedDevices
+            .Where(device => device.CanControl)
+            .ToArray();
+        var topDevice = observedDevices
             .OrderByDescending(device => device.TotalRate)
             .FirstOrDefault();
 
         return new DashboardSummary(
-            clients.Length,
-            clients.Sum(device => device.DownloadBytesPerSecond),
-            clients.Sum(device => device.UploadBytesPerSecond),
-            clients.Count(device => device.HasActiveRule),
+            controllableClients.Length,
+            observedDevices.Sum(device => device.DownloadBytesPerSecond),
+            observedDevices.Sum(device => device.UploadBytesPerSecond),
+            controllableClients.Count(device => device.HasActiveRule),
             topDevice?.DisplayName,
             topDevice?.DownloadBytesPerSecond ?? 0,
             topDevice?.UploadBytesPerSecond ?? 0,
-            clients
+            observedDevices
                 .Select(device => new DeviceTrafficSnapshot(
                     device.DisplayName,
                     device.DownloadBytesPerSecond,

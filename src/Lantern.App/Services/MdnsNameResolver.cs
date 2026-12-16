@@ -8,26 +8,44 @@ namespace Lantern.App.Services;
 public static class MdnsNameResolver
 {
     private const int MdnsPort = 5353;
+    private static readonly IPAddress MdnsGroup = IPAddress.Parse("224.0.0.251");
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromMilliseconds(750);
+
+    public static Task<string?> ResolveAsync(
+        IPAddress address,
+        CancellationToken cancellationToken = default) =>
+        ResolveAsync(address, null, cancellationToken);
 
     public static async Task<string?> ResolveAsync(
         IPAddress address,
+        IPAddress? localAddress,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(address);
-        if (address.AddressFamily != AddressFamily.InterNetwork)
+        if (address.AddressFamily != AddressFamily.InterNetwork ||
+            (localAddress is not null &&
+             localAddress.AddressFamily != AddressFamily.InterNetwork))
         {
             return null;
         }
 
         try
         {
-            using var client = new UdpClient(AddressFamily.InterNetwork);
-            client.Connect(address, MdnsPort);
-            var query = BuildReverseLookupQuery(
-                address,
-                (ushort)Random.Shared.Next(ushort.MaxValue + 1));
-            await client.SendAsync(query, cancellationToken);
+            using var client = localAddress is null
+                ? new UdpClient(AddressFamily.InterNetwork)
+                : new UdpClient(new IPEndPoint(localAddress, 0));
+            client.Client.SetSocketOption(
+                SocketOptionLevel.IP,
+                SocketOptionName.MulticastTimeToLive,
+                255);
+
+            // mDNS uses ID 0 and the link-local multicast group, not a unicast
+            // DNS request sent directly to the device's UDP/5353 socket.
+            var query = BuildReverseLookupQuery(address, 0);
+            await client.SendAsync(
+                query.AsMemory(),
+                new IPEndPoint(MdnsGroup, MdnsPort),
+                cancellationToken);
             var reply = await client.ReceiveAsync(cancellationToken)
                 .AsTask()
                 .WaitAsync(ReplyTimeout, cancellationToken);
@@ -119,7 +137,7 @@ public static class MdnsNameResolver
 
         stream.WriteByte(0);
         WriteUInt16(stream, 12);
-        WriteUInt16(stream, 1);
+        WriteUInt16(stream, 0x8001); // QU: ask for a unicast reply to this query socket.
         return stream.ToArray();
     }
 
