@@ -4,7 +4,7 @@
 
 # LANtern Control — Open-Source SelfishNet Alternative for Windows and Linux
 
-<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.3.4" src="https://img.shields.io/badge/release-v0.3.4-C51B3A?style=flat-square"></a>
+<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.3.5" src="https://img.shields.io/badge/release-v0.3.5-C51B3A?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C51B3A?style=flat-square"></a>
 <img alt="C#" src="https://img.shields.io/badge/language-C%23-239120?style=flat-square&amp;logo=csharp">
 <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&amp;logo=dotnet">
@@ -23,9 +23,11 @@ alternative with a modern desktop interface, LANtern Control is built for that
 use case.
 
 > [!IMPORTANT]
-> Windows Usage Pro `v0.3.4` is the current release. Numeric limit and quota
-> fields include embedded press-and-hold arrow controls with adaptive step
-> sizes. The Linux AppImage remains a separate upstream beta; **macOS is not supported.**
+> Windows Usage Pro `v0.3.5` is the current release. The sidebar has a dedicated
+> **Device control** page for per-device download and upload limits. Its numeric
+> fields use high-contrast in-field arrows, with adaptive steps and horizontal
+> scrolling on narrow windows. The Linux AppImage remains a separate upstream
+> beta; **macOS is not supported.**
 
 ## Features
 
@@ -100,7 +102,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows installer
 
-1. Download `LANtern-Control-Setup-v0.3.0.msi`.
+1. Download `LANtern-Control-Setup-v0.3.5.msi`.
 2. Run the setup program.
 3. Choose the installation folder and whether to create Start Menu or desktop
    shortcuts.
@@ -108,7 +110,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows portable version
 
-1. Download `LANtern-Control-v0.3.0-win-x64.zip`.
+1. Download `LANtern-Control-v0.3.5-win-x64.zip`.
 2. Extract the complete archive to a folder where it can remain.
 3. Run `LANtern Control.exe` as Administrator from that folder. Keep the
    extracted files together; no application installation is required.
@@ -146,9 +148,12 @@ disconnecting the selected adapter, suspending, or rebooting.
    configured AppImage normally after completing its one-time setup.
 2. On the customized Windows build, select the Wi-Fi network by its real SSID. The detail line shows the physical adapter model, local IP, gateway and BSSID. Confirm it is the network you intend to manage.
 3. Click **Start control** and wait for connected devices to appear.
-4. Click **Refresh devices** when you want to run a fresh discovery scan.
-5. Enter a download or upload limit in `KB/s`. A value of `0` means unlimited.
+4. Open **Device control** from the sidebar to see the per-device controls.
+5. Set separate download and upload limits in `KB/s` or `MB/s`. A value of
+   `0` means unlimited; use the visible up/down arrows inside the field or type
+   a value directly. Hold an arrow to repeat the adjustment.
 6. Use the **Internet** switch to pause or restore a device's connection.
+7. Click **Refresh devices** on the Overview page when you want a fresh scan.
 7. Open **Visited domains** to inspect the destination domains LANtern can
    observe for each device.
 8. Add individual domain rules or use a service preset to block domains for a
