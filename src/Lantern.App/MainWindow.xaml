@@ -1023,7 +1023,7 @@
                                       RowHeight="62"
                                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                       ScrollViewer.VerticalScrollBarVisibility="Auto"
-                                      ItemsSource="{Binding DeviceView}"
+                                      ItemsSource="{Binding Devices}"
                                       AutoGenerateColumns="False"
                                       AlternationCount="2"
                                       CanUserSortColumns="False"
