@@ -1,3 +1,4 @@
+using Lantern.Core.Devices;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -10,7 +11,7 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     private string ipAddress;
     private bool isExpanded;
 #if WINDOWS
-    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+    private DeviceKind deviceIconKind = DeviceKind.Unknown;
 #endif
 
     public DeviceActivityGroupViewModel(string macKey, string deviceName, string ipAddress)
@@ -34,7 +35,7 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     }
 
 #if WINDOWS
-    public DeviceIconKind DeviceType => deviceIconKind;
+    public DeviceKind DeviceType => deviceIconKind;
 
     public System.Windows.Media.Geometry DeviceIconGeometry =>
         DeviceIconCatalog.GetGeometry(deviceIconKind);

@@ -274,27 +274,38 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="LimitStepButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="16" />
+        <Style x:Key="LimitStepButtonStyle" TargetType="RepeatButton">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="17" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
-            <Setter Property="FontSize" Value="8" />
-            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
+            <Setter Property="Delay" Value="450" />
+            <Setter Property="Interval" Value="90" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="IsTabStop" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
+                    <ControlTemplate TargetType="RepeatButton">
                         <Border x:Name="StepSurface"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="3">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                                CornerRadius="4">
+                            <Path x:Name="StepArrow"
+                                  Width="10"
+                                  Height="6"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Data="{TemplateBinding Content}"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Stretch="Uniform" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -1033,6 +1044,9 @@
                                                                   Data="{Binding DeviceIconGeometry}"
                                                                   Stroke="{StaticResource Accent}"
                                                                   StrokeThickness="1.7"
+                                                                  StrokeStartLineCap="Round"
+                                                                  StrokeEndLineCap="Round"
+                                                                  StrokeLineJoin="Round"
                                                                   Stretch="Uniform" />
                                                         </Border>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -1848,6 +1862,8 @@
                                                                    Data="{Binding DeviceIconGeometry}"
                                                                    Stroke="{StaticResource Accent}"
                                                                    StrokeThickness="1.5"
+                                                                   StrokeStartLineCap="Round"
+                                                                   StrokeEndLineCap="Round"
                                                                    StrokeLineJoin="Round"
                                                                    Stretch="Uniform" />
                                                          </Border>
@@ -1968,17 +1984,17 @@
                                                                        Foreground="{StaticResource SecondaryText}"
                                                                        FontSize="10" />
                                                             <StackPanel Grid.Column="3" Margin="0,2,2,2" VerticalAlignment="Center">
-                                                                <Button x:Name="QuotaSpeedStepUpButton"
+                                                                <RepeatButton x:Name="QuotaSpeedStepUpButton"
                                                                         Style="{StaticResource LimitStepButtonStyle}"
                                                                         Tag="Up"
                                                                         ToolTip="Increase speed"
-                                                                        Content="▲"
+                                                                        Content="M1,5 L5,1 L9,5"
                                                                         Click="QuotaThrottleStepButton_OnClick" />
-                                                                <Button x:Name="QuotaSpeedStepDownButton"
+                                                                <RepeatButton x:Name="QuotaSpeedStepDownButton"
                                                                         Style="{StaticResource LimitStepButtonStyle}"
                                                                         Tag="Down"
                                                                         ToolTip="Decrease speed"
-                                                                        Content="▼"
+                                                                        Content="M1,1 L5,5 L9,1"
                                                                         Click="QuotaThrottleStepButton_OnClick" />
                                                             </StackPanel>
                                                         </Grid>
@@ -2070,6 +2086,8 @@
                                                               Data="{Binding DeviceIconGeometry}"
                                                               Stroke="{StaticResource Accent}"
                                                               StrokeThickness="1.7"
+                                                              StrokeStartLineCap="Round"
+                                                              StrokeEndLineCap="Round"
                                                               StrokeLineJoin="Round"
                                                               Stretch="Uniform" />
                                                     </Border>
@@ -2153,17 +2171,17 @@
                                                         <StackPanel Grid.Column="3"
                                                                     Margin="0,2,2,2"
                                                                     VerticalAlignment="Center">
-                                                            <Button x:Name="LimitStepUpButton"
+                                                            <RepeatButton x:Name="LimitStepUpButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="DownloadUp"
                                                                     ToolTip="Increase speed"
-                                                                    Content="▲"
+                                                                    Content="M1,5 L5,1 L9,5"
                                                                     Click="LimitStepButton_OnClick" />
-                                                            <Button x:Name="LimitStepDownButton"
+                                                            <RepeatButton x:Name="LimitStepDownButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="DownloadDown"
                                                                     ToolTip="Decrease speed"
-                                                                    Content="▼"
+                                                                    Content="M1,1 L5,5 L9,1"
                                                                     Click="LimitStepButton_OnClick" />
                                                         </StackPanel>
                                                     </Grid>
@@ -2202,17 +2220,17 @@
                                                         <StackPanel Grid.Column="3"
                                                                     Margin="0,2,2,2"
                                                                     VerticalAlignment="Center">
-                                                            <Button x:Name="LimitStepUpButton"
+                                                            <RepeatButton x:Name="LimitStepUpButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="UploadUp"
                                                                     ToolTip="Increase by 0.5 MB/s"
-                                                                    Content="▲"
+                                                                    Content="M1,5 L5,1 L9,5"
                                                                     Click="LimitStepButton_OnClick" />
-                                                            <Button x:Name="LimitStepDownButton"
+                                                            <RepeatButton x:Name="LimitStepDownButton"
                                                                     Style="{StaticResource LimitStepButtonStyle}"
                                                                     Tag="UploadDown"
                                                                     ToolTip="Decrease by 0.5 MB/s"
-                                                                    Content="▼"
+                                                                    Content="M1,1 L5,5 L9,1"
                                                                     Click="LimitStepButton_OnClick" />
                                                         </StackPanel>
                                                     </Grid>

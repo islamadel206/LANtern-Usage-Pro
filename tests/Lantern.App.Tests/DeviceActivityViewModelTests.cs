@@ -1,3 +1,4 @@
+using Lantern.Core.Devices;
 using Lantern.App.ViewModels;
 using Lantern.Core.Networking;
 using Xunit;
@@ -46,13 +47,13 @@ public sealed class DeviceActivityViewModelTests
             "E261190DBD54",
             "Unidentified device",
             "192.168.31.61");
-        Assert.Equal(DeviceIconKind.Unknown, group.DeviceType);
+        Assert.Equal(DeviceKind.Unknown, group.DeviceType);
 
         group.UpdateIdentity("Living-Room-TV", "192.168.31.61");
 
-        Assert.Equal(DeviceIconKind.Television, group.DeviceType);
+        Assert.Equal(DeviceKind.Television, group.DeviceType);
         Assert.Same(
-            DeviceIconCatalog.GetGeometry(DeviceIconKind.Television),
+            DeviceIconCatalog.GetGeometry(DeviceKind.Television),
             group.DeviceIconGeometry);
     }
 

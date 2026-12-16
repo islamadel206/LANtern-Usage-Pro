@@ -1,3 +1,4 @@
+using Lantern.Core.Devices;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Lantern.Core.Usage;
@@ -105,7 +106,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
     private int throttleKiloBytesPerSecond;
     private bool isLocalDevice;
 #if WINDOWS
-    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+    private DeviceKind deviceIconKind = DeviceKind.Unknown;
 #endif
 
     public DeviceUsageViewModel(
@@ -131,7 +132,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
     public IReadOnlyList<UsagePeriodViewModel> Periods { get; }
 
 #if WINDOWS
-    public DeviceIconKind DeviceType => deviceIconKind;
+    public DeviceKind DeviceType => deviceIconKind;
 
     public System.Windows.Media.Geometry DeviceIconGeometry =>
         DeviceIconCatalog.GetGeometry(deviceIconKind);
@@ -305,7 +306,8 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 #if WINDOWS
     private void RefreshDeviceIcon()
     {
-        var next = DeviceIconCatalog.Classify(displayName, IsLocalDevice);
+        System.Net.NetworkInformation.PhysicalAddress.TryParse(MacKey, out var parsedMac);
+        var next = DeviceClassifier.Identify(displayName, null, parsedMac, IsLocalDevice).Kind;
         if (next != deviceIconKind)
         {
             deviceIconKind = next;

@@ -67,6 +67,12 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // Optional: drop the IEEE "oui.csv" (or a Wireshark "manuf") next to the exe for full vendor coverage.
+        foreach (var name in new[] { "oui.csv", "manuf" })
+        {
+            Lantern.Core.Devices.VendorDatabase.Default.LoadFile(Path.Combine(AppContext.BaseDirectory, name));
+        }
+
         InitializeComponent();
         FitWindowToScreen();
         StateChanged += (_, _) => AdjustMaximizedBorder();
@@ -1518,7 +1524,8 @@ public partial class MainWindow : Window
                 settings,
                 eventArgs.MacAddress.ToString(),
                 eventArgs.HostName,
-                lastKnownIp);
+                lastKnownIp,
+                key => deviceIndex.TryGetValue(key, out var known) && known.IsOnline);
             if (identity.PreviousMacKey is not null)
             {
                 policy.RemoveRule(identity.PreviousMacKey);
@@ -1627,7 +1634,7 @@ public partial class MainWindow : Window
 
     private void LimitStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
     {
-        if (sender is not Button button ||
+        if (sender is not System.Windows.Controls.Primitives.ButtonBase button ||
             button.Tag is not string action ||
             button.DataContext is not DeviceViewModel device ||
             !device.CanControl)
@@ -1660,7 +1667,7 @@ public partial class MainWindow : Window
 
     private void QuotaThrottleStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
     {
-        if (sender is not Button button ||
+        if (sender is not System.Windows.Controls.Primitives.ButtonBase button ||
             button.Tag is not string action ||
             button.DataContext is not DeviceUsageViewModel device ||
             !device.CanEditQuota)

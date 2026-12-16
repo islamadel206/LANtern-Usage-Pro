@@ -12,6 +12,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private string macAddress = string.Empty;
     private string displayName = "Unknown device";
     private string automaticName = "Unknown device";
+    private string? hostName;
+    private System.Net.NetworkInformation.PhysicalAddress? physicalAddress;
     private string? alias;
     private string downloadRate = "0 B/s";
     private string uploadRate = "0 B/s";
@@ -24,7 +26,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private bool isProtected;
     private bool isLocalDevice;
 #if WINDOWS
-    private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+    private DeviceKind deviceIconKind = DeviceKind.Unknown;
 #endif
     private bool isOnline = true;
     private string protectedReason = string.Empty;
@@ -68,7 +70,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     public string? Alias => alias;
 
 #if WINDOWS
-    public DeviceIconKind DeviceType => deviceIconKind;
+    public DeviceKind DeviceType => deviceIconKind;
 
     public System.Windows.Media.Geometry DeviceIconGeometry =>
         DeviceIconCatalog.GetGeometry(deviceIconKind);
@@ -290,9 +292,12 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(Alias));
         }
 
-        automaticName = !string.IsNullOrWhiteSpace(snapshot.HostName)
-            ? snapshot.HostName
-            : $"Device {IpAddress}";
+        hostName = snapshot.HostName;
+        physicalAddress = snapshot.MacAddress;
+        var identity = DeviceClassifier.Identify(null, hostName, physicalAddress, IsLocalDevice);
+        automaticName = !string.IsNullOrWhiteSpace(hostName)
+            ? identity.FriendlyName
+            : $"{identity.FriendlyName} #{LastOctet(IpAddress)}";
         DisplayName = this.alias ?? automaticName;
 #if WINDOWS
         RefreshDeviceIcon();
@@ -304,14 +309,16 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         TotalRate = snapshot.TotalBytesPerSecond;
     }
 
+    private static string LastOctet(string ip)
+    {
+        var dot = ip.LastIndexOf('.');
+        return dot >= 0 && dot < ip.Length - 1 ? ip[(dot + 1)..] : ip;
+    }
+
 #if WINDOWS
     private void RefreshDeviceIcon()
     {
-        var name = string.Join(
-            " ",
-            new[] { alias, automaticName, displayName }
-                .Where(value => !string.IsNullOrWhiteSpace(value)));
-        var next = DeviceIconCatalog.Classify(name, IsLocalDevice);
+        var next = DeviceClassifier.Identify(alias, hostName, physicalAddress, IsLocalDevice).Kind;
         if (next != deviceIconKind)
         {
             deviceIconKind = next;

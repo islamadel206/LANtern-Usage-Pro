@@ -129,4 +129,60 @@ public sealed class DeviceIdentityTrackerTests
             "192.168.31.213",
             settings.Devices["AA7051600355"].LastKnownIp);
     }
+
+    [Fact]
+    public void Learn_DoesNotMoveAProfileWhoseOriginalDeviceIsStillOnline()
+    {
+        var settings = new AppSettings
+        {
+            Devices =
+            {
+                ["0E4F69CCE4F0"] = new DevicePreferences
+                {
+                    LearnedHostName = "Kids-Phone",
+                    PauseInternet = true,
+                    DailyQuotaGb = 2,
+                },
+            },
+        };
+
+        // Another device copies the name while the restricted one is connected.
+        var result = DeviceIdentityTracker.Learn(
+            settings,
+            "AA7051600355",
+            "Kids-Phone",
+            "192.168.31.50",
+            key => key == "0E4F69CCE4F0");
+
+        Assert.Null(result.PreviousMacKey);
+        Assert.True(settings.Devices["0E4F69CCE4F0"].PauseInternet);
+        Assert.Equal(2, settings.Devices["0E4F69CCE4F0"].DailyQuotaGb);
+        Assert.False(settings.Devices["AA7051600355"].PauseInternet);
+    }
+
+    [Fact]
+    public void Learn_StillMovesTheProfileWhenTheOldMacIsOffline()
+    {
+        var settings = new AppSettings
+        {
+            Devices =
+            {
+                ["0E4F69CCE4F0"] = new DevicePreferences
+                {
+                    LearnedHostName = "Kids-Phone",
+                    DailyQuotaGb = 2,
+                },
+            },
+        };
+
+        var result = DeviceIdentityTracker.Learn(
+            settings,
+            "AA7051600355",
+            "Kids-Phone",
+            "192.168.31.50",
+            _ => false);
+
+        Assert.Equal("0E4F69CCE4F0", result.PreviousMacKey);
+        Assert.Equal(2, settings.Devices["AA7051600355"].DailyQuotaGb);
+    }
 }

@@ -15,7 +15,8 @@ public static class DeviceIdentityTracker
         AppSettings settings,
         string macAddress,
         string hostName,
-        string? lastKnownIp)
+        string? lastKnownIp,
+        Func<string, bool>? isDeviceActive = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var macKey = TrafficPolicy.NormalizeMac(macAddress);
@@ -23,9 +24,13 @@ public static class DeviceIdentityTracker
         var normalizedIp = NormalizeIpv4(lastKnownIp);
         settings.Devices.TryGetValue(macKey, out var current);
 
+        // A profile (speed limit, pause, quota) only follows a name to a new MAC when the old MAC is gone.
+        // If the old device is still online, a second device is merely using the same name,
+        // and moving the profile would let it free the restricted device.
         var matches = settings.Devices
             .Where(pair =>
                 !string.Equals(pair.Key, macKey, StringComparison.OrdinalIgnoreCase) &&
+                (isDeviceActive is null || !isDeviceActive(pair.Key)) &&
                 string.Equals(
                     pair.Value.LearnedHostName,
                     normalizedHostName,
