@@ -518,7 +518,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     public async Task SetTrackAllDeviceUsageAsync(bool enabled)
     {
-        var clients = GetKnownClientMappings();
+        var clients = enabled
+            ? clientMappings.Mappings.ToArray()
+            : GetKnownClientMappings();
         var previous = clients.ToDictionary(
             pair => pair.Key,
             pair => policy.GetInterceptionTargets(pair.Value.ToString()));
@@ -1235,7 +1237,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
         var interceptionKey = client.Key.ToString();
         if (targets == InterceptionTargets.None)
         {
-            interceptedClients.TryRemove(interceptionKey, out _);
+            // A periodic poison refresh must not forget a peer before a matching
+            // corrective ARP transition has actually been sent.
             return;
         }
 
@@ -1294,7 +1297,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
             }
 
             SendRestoreFrames(client, activeProfile, activeGatewayMac);
-            PoisonClient(client);
+            if (transition.Poison == InterceptionTargets.None)
+            {
+                interceptedClients.TryRemove(client.Key.ToString(), out _);
+            }
+            else
+            {
+                PoisonClient(client, transition.Poison);
+            }
+
             if (attempt < 2)
             {
                 await Task.Delay(40);
