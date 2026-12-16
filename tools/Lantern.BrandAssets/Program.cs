@@ -21,7 +21,7 @@ internal static class Program
 
         _ = new Application();
         Application.Current.Resources["Accent"] =
-            new SolidColorBrush(Color.FromRgb(215, 44, 67));
+            new SolidColorBrush(Color.FromRgb(51, 195, 209));
 
         var frames = new List<byte[]>();
         foreach (var size in IconSizes)
@@ -39,7 +39,7 @@ internal static class Program
 
     private static byte[] RenderLogo(int size)
     {
-        var logo = new RedWatcherLogo
+        var logo = new SentryLanLogo
         {
             Width = size,
             Height = size,
