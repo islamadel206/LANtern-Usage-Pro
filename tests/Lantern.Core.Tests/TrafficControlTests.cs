@@ -181,7 +181,7 @@ public sealed class TrafficControlTests
     [Fact]
     public void TrafficPolicy_UnlimitedDevicesUseTwoWayInterceptionForLiveRates()
     {
-        var policy = new TrafficPolicy();
+        var policy = new TrafficPolicy(trackAllDeviceUsage: true);
         policy.SetRule("00:11:22:33:44:01", new TrafficRule(false, 0, 0));
 
         Assert.True(policy.RequiresInterception("00:11:22:33:44:01"));
@@ -206,7 +206,7 @@ public sealed class TrafficControlTests
         InterceptionTargets expected)
     {
         const string mac = "00:11:22:33:44:55";
-        var policy = new TrafficPolicy();
+        var policy = new TrafficPolicy(trackAllDeviceUsage: true);
         policy.SetRule(mac, new TrafficRule(pause, downloadLimit, uploadLimit));
 
         Assert.Equal(expected, policy.GetInterceptionTargets(mac));
@@ -219,6 +219,17 @@ public sealed class TrafficControlTests
 
         Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets("00:11:22:33:44:55"));
         Assert.False(policy.RequiresInterception("00:11:22:33:44:55"));
+    }
+
+    [Fact]
+    public void TrafficPolicy_WholeNetworkMonitoringIsDisabledByDefault()
+    {
+        var policy = new TrafficPolicy();
+
+        Assert.False(policy.TrackAllDeviceUsage);
+        Assert.Equal(
+            InterceptionTargets.None,
+            policy.GetInterceptionTargets("00:11:22:33:44:55"));
     }
 
     [Theory]
