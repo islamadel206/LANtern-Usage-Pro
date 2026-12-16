@@ -132,7 +132,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 captureDevice.Interface ??
                 throw new InvalidOperationException("The capture adapter has no interface."));
             forwardingDevice.Open(PcapCaptureConfiguration.CreateForForwarding());
-            forwardingDevice.Filter = "ip";
+            forwardingDevice.Filter = ForwardingCaptureFilter.ForAdapter(adapter.LocalMac);
             DriverName = captureDevice.Description ?? captureDevice.Name;
             RaiseStatus($"Resolving gateway {adapter.GatewayAddress}…");
 
@@ -190,6 +190,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
         catch (Exception exception)
         {
+            EngineDiagnostics.Write("LAN control startup failed", exception);
             var forwardingFailure = backgroundFailure;
             Interlocked.CompareExchange(
                 ref backgroundFailure,
@@ -508,7 +509,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void OnArpPacketArrival(object sender, PacketCapture capture)
     {
-        if (EthernetFrameCodec.TryParseArp(capture.Data, out var arp))
+        if (capture.Data is { Length: >= 42 } arpData && EthernetFrameCodec.TryParseArp(arpData, out var arp))
         {
             ObserveArp(arp);
         }
@@ -552,12 +553,25 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     continue;
                 }
 
-                ProcessForwardingFrame(capture.Data);
+                // Npcap can report a PacketRead status without a usable payload
+                // on some wireless-driver edge cases. Ignore that single record
+                // instead of terminating the entire control session.
+                if (capture.Data is not { Length: >= 14 } frameData)
+                {
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write(
+                        "Npcap returned an empty or truncated frame",
+                        new InvalidDataException($"PacketRead returned {capture.Data?.Length ?? 0} bytes."));
+                    continue;
+                }
+
+                ProcessForwardingFrame(frameData);
                 FlushForwardingQueueIfDue();
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            EngineDiagnostics.Write("Forwarding capture loop failed", exception);
             forwarderStarted.TrySetException(exception);
             HandleBackgroundFailure("Forwarding failed", exception);
         }
@@ -1392,6 +1406,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void HandleBackgroundFailure(string source, Exception exception)
     {
+        EngineDiagnostics.Write(source, exception);
         var failure = $"{source}: {exception.Message}";
         Interlocked.CompareExchange(ref backgroundFailure, failure, null);
         RaiseStatus($"{failure}; restoring the network.");
