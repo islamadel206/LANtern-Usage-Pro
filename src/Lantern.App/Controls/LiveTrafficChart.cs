@@ -64,10 +64,10 @@ public sealed class LiveTrafficChart : FrameworkElement
             return;
         }
 
-        var secondaryText = GetBrush("SecondaryText", Color.FromRgb(168, 144, 149));
-        var border = GetBrush("Border", Color.FromRgb(43, 34, 38));
-        var download = GetBrush("DownloadAccent", Color.FromRgb(215, 44, 67));
-        var upload = GetBrush("UploadAccent", Color.FromRgb(155, 102, 112));
+        var secondaryText = GetBrush("SecondaryText", Color.FromRgb(154, 172, 190));
+        var border = GetBrush("Border", Color.FromRgb(42, 60, 80));
+        var download = GetBrush("DownloadAccent", Color.FromRgb(56, 185, 212));
+        var upload = GetBrush("UploadAccent", Color.FromRgb(139, 156, 245));
         var samples = Samples ?? Array.Empty<TrafficSample>();
         if (samples.Count == 0)
         {
@@ -343,7 +343,7 @@ public sealed class LiveTrafficChart : FrameworkElement
             start,
             end,
             plotWidth);
-        var guide = new Pen(GetBrush("SecondaryText", Color.FromRgb(168, 144, 149)), 1)
+        var guide = new Pen(GetBrush("SecondaryText", Color.FromRgb(154, 172, 190)), 1)
         {
             DashStyle = DashStyles.Dash,
         };
@@ -378,7 +378,7 @@ public sealed class LiveTrafficChart : FrameworkElement
         var card = new Rect(left, TopPadding + 8, cardWidth, cardHeight);
         drawingContext.DrawRoundedRectangle(
             GetBrush("SurfaceRaised", Color.FromRgb(23, 19, 23)),
-            new Pen(GetBrush("Border", Color.FromRgb(43, 34, 38)), 1),
+            new Pen(GetBrush("Border", Color.FromRgb(42, 60, 80)), 1),
             card,
             7,
             7);

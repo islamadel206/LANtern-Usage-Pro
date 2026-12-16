@@ -11,7 +11,7 @@ $installerProject = Join-Path $projectRoot "installer\LanternControl.wixproj"
 $installerVerification = Join-Path $projectRoot "scripts\verify-msi-installer.ps1"
 $projectFile = Join-Path $projectRoot "src\Lantern.App\Lantern.App.csproj"
 $solutionFile = Join-Path $projectRoot "LanternControl.slnx"
-$releaseVersion = "0.3.6"
+$releaseVersion = "0.4.0"
 
 if (-not $SkipTests) {
     dotnet test $solutionFile -c $Configuration
@@ -41,11 +41,11 @@ if ($LASTEXITCODE -ne 0) {
     throw "Publish failed."
 }
 
-$publishedExe = Join-Path $publishDirectory "LANtern Control.exe"
+$publishedExe = Join-Path $publishDirectory "SentryLAN Control.exe"
 Write-Host "Published: $publishedExe"
 $outputsDirectory = Join-Path $projectRoot "outputs"
 New-Item -ItemType Directory -Path $outputsDirectory -Force | Out-Null
-$portableArchive = Join-Path $outputsDirectory "LANtern-Control-v$releaseVersion-win-x64.zip"
+$portableArchive = Join-Path $outputsDirectory "SentryLAN-Control-v$releaseVersion-win-x64.zip"
 if (Test-Path -LiteralPath $portableArchive) {
     Remove-Item -LiteralPath $portableArchive -Force
 }
@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Installer compilation failed."
 }
 
-$builtInstaller = Join-Path $projectRoot "packaging\wix\LANtern-Control-Setup-v$releaseVersion.msi"
-$installer = Join-Path $outputsDirectory "LANtern-Control-Setup-v$releaseVersion.msi"
+$builtInstaller = Join-Path $projectRoot "packaging\wix\SentryLAN-Control-Setup-v$releaseVersion.msi"
+$installer = Join-Path $outputsDirectory "SentryLAN-Control-Setup-v$releaseVersion.msi"
 Copy-Item -LiteralPath $builtInstaller -Destination $installer -Force
 Write-Host "Installer: $installer"

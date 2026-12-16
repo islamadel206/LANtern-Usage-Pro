@@ -1,17 +1,17 @@
 <p align="center">
-  <img src="assets/lantern-control-social-preview.png" alt="LANtern Control — local network visibility and control" width="100%">
+  <img src="assets/lantern-control-social-preview.png" alt="SentryLAN Control — local network visibility and control" width="100%">
 </p>
 
-# LANtern Control — Open-Source SelfishNet Alternative for Windows and Linux
+# SentryLAN Control — Open-Source SelfishNet Alternative for Windows and Linux
 
-<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.3.6" src="https://img.shields.io/badge/release-v0.3.6-C51B3A?style=flat-square"></a>
+<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.4.0" src="https://img.shields.io/badge/release-v0.4.0-C51B3A?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C51B3A?style=flat-square"></a>
 <img alt="C#" src="https://img.shields.io/badge/language-C%23-239120?style=flat-square&amp;logo=csharp">
 <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&amp;logo=dotnet">
 <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&amp;logo=windows11">
 <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-FCC624?style=flat-square&amp;logo=linux&amp;logoColor=black">
 
-LANtern Control is an open-source SelfishNet, EvilLimiter, and NetCut
+SentryLAN Control is an open-source SelfishNet, EvilLimiter, and NetCut
 alternative for Windows and Linux. It is a router-independent desktop
 application for discovering, monitoring, and controlling devices on a local
 IPv4 network. It combines live per-device bandwidth monitoring, download and
@@ -19,13 +19,13 @@ upload limits, internet pause controls, visited-domain metadata, and per-device
 domain rules without requiring access to the router's administration dashboard.
 
 If you are looking for a maintained SelfishNet, EvilLimiter, or NetCut
-alternative with a modern desktop interface, LANtern Control is built for that
+alternative with a modern desktop interface, SentryLAN Control is built for that
 use case.
 
 > [!IMPORTANT]
-> Windows Usage Pro `v0.3.6` keeps the connected-device table and each device's
+> SentryLAN Control for Windows `v0.4.0` keeps the connected-device table and each device's
 > download/upload limits together on the Overview dashboard. The compact layout
-> reduces empty space, uses a unified graphite/crimson/cyan palette, and keeps
+> reduces empty space, uses a unified midnight-blue/cyan/indigo palette, and keeps
 > the limit arrows inside each field. Clicking the window's **X** hides LANtern
 > in the notification area beside the clock; click its icon to restore it or
 > choose **Exit** to stop control and close safely. The Linux AppImage remains
@@ -41,6 +41,11 @@ use case.
 - Keep a ten-minute network activity chart with 2.5-second samples.
 - Apply independent download and upload limits in `KB/s`.
 - Keep the connected-device list and each device's download/upload limit editors together on the Overview dashboard. The table scrolls internally when there are many devices or a narrow window.
+- Show a clear device type icon and label, today's traffic total, and a compact details dialog from each device row.
+- Search devices by name, device type, IP address or MAC address; filter by online state, pause state, active speed limits or mobile/tablet; sort by name, download speed, upload speed or today's usage.
+- Resize the device table to fit small device counts and retain an internal scroll area for larger networks.
+- Notify once when a device reaches its daily, weekly or monthly data quota, with the quota action shown in the notification.
+- Use a bounded native Npcap send queue for Windows forwarding when the installed capture stack supports it. Batches flush at 16 KiB or after at most 1 ms; ordinary packet injection remains as a fallback.
 - Hide the main window to the notification area with the **X** button; left-click the tray icon to restore, or select **Exit** in its context menu to stop control and close safely.
 - The tray menu's **Exit** command saves settings and usage history, stops active LAN control, and then closes the application.
 - Use adaptive increments: speed caps step by 100 KB/s below 1 MB/s and 500 KB/s at or above 1 MB/s; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
@@ -60,15 +65,15 @@ from a real network.
 
 ### Network overview
 
-![LANtern Control network overview](assets/screenshots/overview.png)
+![SentryLAN Control network overview](assets/screenshots/overview.png)
 
 ### Visited domains
 
-![LANtern Control visited domains](assets/screenshots/visited-domains.png)
+![SentryLAN Control visited domains](assets/screenshots/visited-domains.png)
 
 ### Domain rules
 
-![LANtern Control domain rules](assets/screenshots/domain-rules.png)
+![SentryLAN Control domain rules](assets/screenshots/domain-rules.png)
 
 ## Requirements
 
@@ -79,8 +84,8 @@ from a real network.
 - [Npcap](https://npcap.com/#download) installed on the controller computer.
   WinPcap API-compatible mode is recommended for compatibility.
 
-LANtern Control does not include or redistribute Npcap. Install Npcap separately
-from its official website, then restart LANtern Control.
+SentryLAN Control does not include or redistribute Npcap. Install Npcap separately
+from its official website, then restart SentryLAN Control.
 
 ### Linux beta
 
@@ -106,17 +111,17 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows installer
 
-1. Download `LANtern-Control-Setup-v0.3.6.msi`.
+1. Download `SentryLAN-Control-Setup-v0.4.0.msi`.
 2. Run the setup program.
 3. Choose the installation folder and whether to create Start Menu or desktop
    shortcuts.
-4. Launch LANtern Control and accept the Administrator prompt.
+4. Launch SentryLAN Control and accept the Administrator prompt.
 
 ### Windows portable version
 
-1. Download `LANtern-Control-v0.3.6-win-x64.zip`.
+1. Download `SentryLAN-Control-v0.4.0-win-x64.zip`.
 2. Extract the complete archive to a folder where it can remain.
-3. Run `LANtern Control.exe` as Administrator from that folder. Keep the
+3. Run `SentryLAN Control.exe` as Administrator from that folder. Keep the
    extracted files together; no application installation is required.
 
 ### Linux AppImage beta (upstream project)
@@ -149,7 +154,7 @@ the tray menu when you really want to close LANtern.
 
 ## How to use
 
-1. On Windows, launch LANtern Control as Administrator. On Linux, open the
+1. On Windows, launch SentryLAN Control as Administrator. On Linux, open the
    configured AppImage normally after completing its one-time setup.
 2. On the customized Windows build, select the Wi-Fi network by its real SSID. The detail line shows the physical adapter model, local IP, gateway and BSSID. Confirm it is the network you intend to manage.
 3. Click **Start control** and wait for connected devices to appear.
@@ -238,14 +243,14 @@ every network or adapter.
 ### Npcap is not detected
 
 Install the latest version from the [official Npcap download page](https://npcap.com/#download),
-enable WinPcap API-compatible mode if offered, and restart LANtern Control.
+enable WinPcap API-compatible mode if offered, and restart SentryLAN Control.
 
 ### Devices do not appear
 
 - Confirm that the correct adapter is selected.
 - Make sure the controller and devices are on the same normal LAN, not an
   isolated guest network.
-- Run LANtern Control as Administrator.
+- Run SentryLAN Control as Administrator.
 - Click **Refresh devices** and allow the discovery scan to finish.
 
 ### A device loses connectivity
@@ -283,11 +288,11 @@ dotnet publish ./src/Lantern.Linux/Lantern.Linux.csproj -c Release -r linux-x64 
 
 ## License
 
-LANtern Control is open-source software released under the [MIT License](LICENSE).
+SentryLAN Control is open-source software released under the [MIT License](LICENSE).
 
 ## Responsible use
 
-Use LANtern Control only on networks and devices that you own or are authorized
+Use SentryLAN Control only on networks and devices that you own or are authorized
 to administer. Pausing, limiting, monitoring, or blocking another person's
 traffic without permission may violate policies or local laws.
 

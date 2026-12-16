@@ -6,13 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\RedWatcher.ico</ApplicationIcon>
-    <AssemblyName>LANtern Control</AssemblyName>
+    <ApplicationIcon>Assets\SentryLAN.ico</ApplicationIcon>
+    <AssemblyName>SentryLAN Control</AssemblyName>
     <RootNamespace>Lantern.App</RootNamespace>
-    <Version>0.3.6</Version>
-    <Product>LANtern Control</Product>
-    <Description>Router-independent IPv4 LAN bandwidth control for Windows.</Description>
-    <Authors>LANtern Control</Authors>
+    <Version>0.4.0</Version>
+    <Product>SentryLAN Control</Product>
+    <Description>Fast, router-independent local network monitoring and bandwidth control for Windows.</Description>
+    <Authors>SentryLAN</Authors>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PublishSingleFile>false</PublishSingleFile>
     <SelfContained>true</SelfContained>
@@ -25,8 +25,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\RedWatcher.ico">
-      <Link>RedWatcher.ico</Link>
+    <Content Include="Assets\SentryLAN.ico">
+      <Link>SentryLAN.ico</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>

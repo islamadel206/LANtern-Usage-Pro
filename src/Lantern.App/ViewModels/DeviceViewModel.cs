@@ -30,6 +30,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 #endif
     private bool isOnline = true;
     private string protectedReason = string.Empty;
+    private long todayUsageBytes;
 
     public DeviceViewModel(Func<DeviceViewModel, Task> changed)
     {
@@ -74,6 +75,23 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 
     public System.Windows.Media.Geometry DeviceIconGeometry =>
         DeviceIconCatalog.GetGeometry(deviceIconKind);
+
+    public string DeviceTypeLabel => deviceIconKind switch
+    {
+        DeviceKind.Desktop => "Computer",
+        DeviceKind.Laptop => "Laptop",
+        DeviceKind.Mobile => "Mobile",
+        DeviceKind.Tablet => "Tablet",
+        DeviceKind.Television => "TV",
+        DeviceKind.Router => "Router",
+        DeviceKind.Printer => "Printer",
+        DeviceKind.Console => "Console",
+        DeviceKind.Camera => "Camera",
+        DeviceKind.Speaker => "Speaker",
+        DeviceKind.Watch => "Watch",
+        DeviceKind.SmartHome => "Smart home",
+        _ => "Unknown device",
+    };
 #endif
 
     public string EditableName
@@ -202,10 +220,13 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref pauseInternet, value))
             {
                 OnPropertyChanged(nameof(HasActiveRule));
+                OnPropertyChanged(nameof(InternetStateText));
                 _ = changed(this);
             }
         }
     }
+
+    public string InternetStateText => PauseInternet ? "Paused" : "Active";
 
     public bool IsProtected
     {
@@ -243,6 +264,22 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 
     public bool HasActiveRule =>
         CanControl && (PauseInternet || DownloadLimit > 0 || UploadLimit > 0);
+
+    public long TodayUsageBytes
+    {
+        get => todayUsageBytes;
+        private set
+        {
+            if (SetField(ref todayUsageBytes, Math.Max(0, value)))
+            {
+                OnPropertyChanged(nameof(TodayUsageText));
+            }
+        }
+    }
+
+    public string TodayUsageText => FormatBytes(TodayUsageBytes);
+
+    public void SetTodayUsage(long totalBytes) => TodayUsageBytes = totalBytes;
 
     public string ProtectedReason
     {
@@ -323,6 +360,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             deviceIconKind = next;
             OnPropertyChanged(nameof(DeviceType));
+            OnPropertyChanged(nameof(DeviceTypeLabel));
             OnPropertyChanged(nameof(DeviceIconGeometry));
         }
     }
@@ -359,6 +397,14 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             _ => $"{bytesPerSecond:0} B/s",
         };
     }
+
+    private static string FormatBytes(long bytes) => bytes switch
+    {
+        >= 1_000_000_000 => $"{bytes / 1_000_000_000D:0.##} GB",
+        >= 1_000_000 => $"{bytes / 1_000_000D:0.##} MB",
+        >= 1_000 => $"{bytes / 1_000D:0.##} KB",
+        _ => $"{bytes} B",
+    };
 
     private static int ToKiloBytesPerSecond(double megabytesPerSecond)
     {

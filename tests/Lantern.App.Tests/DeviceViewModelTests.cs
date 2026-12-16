@@ -26,13 +26,13 @@ public sealed class DeviceViewModelTests
             "src",
             "Lantern.App",
             "Assets",
-            "RedWatcher.ico");
+            "SentryLAN.ico");
 
         Assert.True(File.Exists(iconPath), $"Missing application icon: {iconPath}");
         var bytes = File.ReadAllBytes(iconPath);
         Assert.True(bytes.Length > 6);
         Assert.Equal(new byte[] { 0, 0, 1, 0 }, bytes[..4]);
-        Assert.Equal(7, BitConverter.ToUInt16(bytes, 4));
+        Assert.Equal(3, BitConverter.ToUInt16(bytes, 4));
     }
 
     [Fact]
@@ -61,13 +61,12 @@ public sealed class DeviceViewModelTests
                     var success = Brush("Success").Color;
 
                     Assert.True(
-                        Math.Max(background.R, Math.Max(background.G, background.B)) -
-                        Math.Min(background.R, Math.Min(background.G, background.B)) <= 4,
-                        "The main canvas must remain neutral near-black rather than blue-tinted.");
+                        background.B > background.G && background.G > background.R,
+                        "The main canvas should use layered midnight-blue neutrals.");
                     Assert.True(
-                        accent.R > accent.G * 2 && accent.R > accent.B * 2,
-                        "The brand accent must be restrained crimson rather than teal or blue.");
-                    Assert.True(RelativeLuminance(accent) < 0.25);
+                        accent.G > accent.R && accent.B > accent.R,
+                        "The brand accent should be cyan rather than crimson.");
+                    Assert.True(RelativeLuminance(accent) < 0.55);
                     Assert.True(ContrastRatio(primaryText, background) >= 7);
                     Assert.True(ContrastRatio(secondaryText, background) >= 4.5);
                     Assert.Equal(accent, download);
@@ -121,6 +120,9 @@ public sealed class DeviceViewModelTests
                         "DomainRulesEmptyState",
                         "ChartDeviceSummaryText",
                         "DeviceSection",
+                        "DeviceSearchBox",
+                        "DeviceFilterSelector",
+                        "DeviceSortSelector",
                     })
                     {
                         Assert.NotNull(window.FindName(name));
@@ -128,7 +130,7 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.3.6", sidebarVersion.Text);
+                    Assert.Equal("v0.4.0", sidebarVersion.Text);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));
@@ -236,27 +238,17 @@ public sealed class DeviceViewModelTests
                         ["YouTube", "Instagram", "Facebook", "Snapchat", "Discord", "Messenger"],
                         presetNames);
 
-                    var brandLogo = Assert.IsType<Lantern.App.Controls.RedWatcherLogo>(
+                    var brandLogo = Assert.IsType<Lantern.App.Controls.SentryLanLogo>(
                         window.FindName("BrandLogo"));
                     Assert.Equal(
-                        "LANtern Control Red Watcher logo",
+                        "SentryLAN network security logo",
                         System.Windows.Automation.AutomationProperties.GetName(brandLogo));
-                    var pupil = Assert.IsType<System.Windows.Shapes.Ellipse>(
-                        brandLogo.FindName("RedWatcherPupil"));
-                    Assert.Equal(
-                        System.Windows.Media.Color.FromRgb(2, 2, 3),
-                        Assert.IsType<System.Windows.Media.SolidColorBrush>(pupil.Fill).Color);
-                    Assert.Null(brandLogo.FindName("RedWatcherCatchlight"));
-                    Assert.True(
-                        brandLogo.Width >= 48,
-                        "The in-app brand mark must use enough of its badge to preserve eye detail.");
-                    var irisTexture = Assert.IsType<System.Windows.Shapes.Path>(
-                        brandLogo.FindName("RedWatcherIrisTexture"));
-                    Assert.True(
-                        irisTexture.Data.Bounds.Width >= 55,
-                        "The Red Watcher iris must include visible vector texture rather than a flat dot.");
-                    Assert.IsType<System.Windows.Shapes.Ellipse>(
-                        brandLogo.FindName("RedWatcherInnerIrisRing"));
+                    Assert.True(brandLogo.Width >= 48, "The new emblem must remain readable at sidebar size.");
+                    Assert.IsType<System.Windows.Shapes.Path>(brandLogo.FindName("SentryShield"));
+                    Assert.IsType<System.Windows.Shapes.Path>(brandLogo.FindName("WifiSignal"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkHub"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkNodeLeft"));
+                    Assert.IsType<System.Windows.Shapes.Ellipse>(brandLogo.FindName("NetworkNodeRight"));
 
                     var chart = Assert.IsType<Lantern.App.Controls.LiveTrafficChart>(
                         window.FindName("TrafficChart"));
@@ -291,9 +283,17 @@ public sealed class DeviceViewModelTests
                     var deviceMetadata = Assert.IsType<StackPanel>(
                         deviceIdentity.FindName("DeviceMetadata"));
                     Assert.Equal(new Thickness(0), deviceMetadata.Margin);
+                    var deviceType = Assert.IsType<TextBlock>(
+                        deviceIdentity.FindName("DeviceTypeText"));
+                    var deviceTypeBinding = Assert.IsType<Binding>(
+                        BindingOperations.GetBinding(deviceType, TextBlock.TextProperty));
+                    Assert.Equal("DeviceTypeLabel", deviceTypeBinding.Path.Path);
                     var macAddress = Assert.IsType<TextBlock>(
                         deviceIdentity.FindName("DeviceMacAddress"));
                     Assert.Equal(9, macAddress.FontSize);
+                    var todayColumn = Assert.IsType<DataGridTextColumn>(
+                        Assert.Single(deviceGrid.Columns, candidate => Equals(candidate.Header, "TODAY")));
+                    Assert.Equal("TodayUsageText", Assert.IsType<Binding>(todayColumn.Binding).Path.Path);
                     var xaml = File.ReadAllText(Path.Combine(
                         GetProjectRoot(),
                         "src",
@@ -458,6 +458,30 @@ public sealed class DeviceViewModelTests
                     Assert.Equal(
                         new[] { "Phone A", "Phone B", "Gateway" },
                         deviceView.Cast<DeviceViewModel>().Select(device => device.DisplayName));
+
+                    phoneB.SetTodayUsage(12_345);
+                    Assert.Equal("12.35 KB", phoneB.TodayUsageText);
+                    var detailsWindow = new DeviceDetailsWindow(phoneB);
+                    Assert.Same(phoneB, detailsWindow.DataContext);
+                    Assert.Equal("Phone B — SentryLAN device details", detailsWindow.Title);
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("IpAddressValue"));
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("TodayUsageValue"));
+                    Assert.IsType<TextBlock>(detailsWindow.FindName("DownloadLimitValue"));
+                    Assert.IsType<Button>(detailsWindow.FindName("CloseButton"));
+                    detailsWindow.Close();
+
+                    var searchBox = Assert.IsType<TextBox>(window.FindName("DeviceSearchBox"));
+                    searchBox.Text = "Phone A";
+                    Assert.Single(deviceView.Cast<DeviceViewModel>());
+                    Assert.Equal("Phone A", deviceView.Cast<DeviceViewModel>().Single().DisplayName);
+                    searchBox.Text = string.Empty;
+
+                    var sortSelector = Assert.IsType<ComboBox>(window.FindName("DeviceSortSelector"));
+                    sortSelector.SelectedIndex = 1;
+                    Assert.Equal(
+                        new[] { "Phone B", "Phone A", "Gateway" },
+                        deviceView.Cast<DeviceViewModel>().Select(device => device.DisplayName));
+                    sortSelector.SelectedIndex = 0;
 
                     var topStatus = Assert.IsType<TextBlock>(window.FindName("TopStatusText"));
                     var uptime = Assert.IsType<TextBlock>(window.FindName("UptimeText"));

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:Lantern.App.Controls"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="LANtern Control"
+        Title="SentryLAN Control"
         Width="1440"
         Height="900"
         MinWidth="900"
@@ -89,7 +89,7 @@
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="CaptionSurface"
                                         Property="Background"
-                                        Value="#A82D45" />
+                                        Value="#176C7A" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -365,12 +365,12 @@
                             VerticalAlignment="Center"
                             IsHitTestVisible="False"
                             Orientation="Horizontal">
-                    <controls:RedWatcherLogo Width="24"
+                    <controls:SentryLanLogo Width="24"
                                              Height="24"
                                              VerticalAlignment="Center" />
                     <TextBlock Margin="9,0,0,0"
                                VerticalAlignment="Center"
-                               Text="LANtern Control"
+                               Text="SentryLAN Control"
                                Foreground="{StaticResource PrimaryText}"
                                FontSize="12"
                                FontWeight="SemiBold" />
@@ -470,13 +470,13 @@
                                 Background="{StaticResource AccentDark}"
                                 BorderBrush="{StaticResource Accent}"
                                 BorderThickness="1">
-                            <controls:RedWatcherLogo x:Name="BrandLogo"
+                            <controls:SentryLanLogo x:Name="BrandLogo"
                                                      Width="50"
                                                      Height="50"
-                                                     AutomationProperties.Name="LANtern Control Red Watcher logo" />
+                                                     AutomationProperties.Name="SentryLAN Control network security logo" />
                         </Border>
                         <StackPanel Margin="12,7,0,0">
-                            <TextBlock Text="LANtern"
+                            <TextBlock Text="SentryLAN"
                                        FontSize="20"
                                        FontWeight="Bold" />
                             <TextBlock Text="CONTROL"
@@ -921,6 +921,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid Margin="14,11,14,9">
                             <Grid.ColumnDefinitions>
@@ -948,9 +949,75 @@
                                        Text="0 devices"
                                        Foreground="{StaticResource SecondaryText}" />
                         </Grid>
-                        <Separator Grid.Row="1" Background="{StaticResource Border}" />
 
-                        <Grid Grid.Row="2">
+                        <Grid Grid.Row="1" Margin="14,0,14,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Padding="10,5"
+                                    Background="{StaticResource InputBackground}"
+                                    BorderBrush="{StaticResource Border}"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Path Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Data="M11,11 L16.5,16.5 M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5"
+                                          Stroke="{StaticResource SecondaryText}"
+                                          StrokeThickness="1.5"
+                                          StrokeStartLineCap="Round"
+                                          Stretch="Uniform" />
+                                    <TextBox x:Name="DeviceSearchBox"
+                                             Grid.Column="1"
+                                             MinWidth="140"
+                                             Height="28"
+                                             Padding="2,0"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             Foreground="{StaticResource PrimaryText}"
+                                             CaretBrush="{StaticResource Accent}"
+                                             VerticalContentAlignment="Center"
+                                             ToolTip="Search by device name, type, IP address or MAC address"
+                                             TextChanged="DeviceSearchBox_OnTextChanged" />
+                                </Grid>
+                            </Border>
+                            <ComboBox x:Name="DeviceFilterSelector"
+                                      Grid.Column="1"
+                                      Width="142"
+                                      Margin="10,0,0,0"
+                                      SelectedIndex="0"
+                                      ToolTip="Filter devices by connection or control state"
+                                      SelectionChanged="DeviceFilters_OnChanged">
+                                <ComboBoxItem Content="All devices" Tag="all" />
+                                <ComboBoxItem Content="Online" Tag="online" />
+                                <ComboBoxItem Content="Offline" Tag="offline" />
+                                <ComboBoxItem Content="Paused" Tag="paused" />
+                                <ComboBoxItem Content="Speed limited" Tag="limited" />
+                                <ComboBoxItem Content="Phones &amp; tablets" Tag="mobile" />
+                            </ComboBox>
+                            <ComboBox x:Name="DeviceSortSelector"
+                                      Grid.Column="2"
+                                      Width="152"
+                                      Margin="10,0,0,0"
+                                      SelectedIndex="0"
+                                      ToolTip="Sort devices by name, speed or today's usage"
+                                      SelectionChanged="DeviceSortSelector_OnChanged">
+                                <ComboBoxItem Content="Name" Tag="name" />
+                                <ComboBoxItem Content="Highest download" Tag="download" />
+                                <ComboBoxItem Content="Highest upload" Tag="upload" />
+                                <ComboBoxItem Content="Most used today" Tag="today" />
+                            </ComboBox>
+                        </Grid>
+                        <Separator Grid.Row="2" Background="{StaticResource Border}" />
+
+                        <Grid Grid.Row="3">
                             <DataGrid x:Name="DeviceGrid"
                                       Height="252"
                                       RowHeight="62"
@@ -969,6 +1036,7 @@
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="36" />
                                                         <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
                                                     <Border Width="30"
                                                             Height="30"
@@ -999,7 +1067,6 @@
                                                                  FocusVisualStyle="{x:Null}"
                                                                  FontWeight="SemiBold"
                                                                  Foreground="{StaticResource PrimaryText}"
-                                                                 IsEnabled="{Binding CanControl}"
                                                                  VerticalContentAlignment="Center"
                                                                  Text="{Binding EditableName, UpdateSourceTrigger=PropertyChanged, Delay=350}"
                                                                  ToolTip="Click to rename this device"
@@ -1007,7 +1074,13 @@
                                                         <StackPanel x:Name="DeviceMetadata"
                                                                     Margin="0"
                                                                     Orientation="Horizontal">
+                                                            <TextBlock x:Name="DeviceTypeText"
+                                                                       Text="{Binding DeviceTypeLabel}"
+                                                                       Foreground="{StaticResource Accent}"
+                                                                       FontSize="10"
+                                                                       FontWeight="SemiBold" />
                                                             <TextBlock x:Name="DeviceMacAddress"
+                                                                       Margin="7,0,0,0"
                                                                        Text="{Binding MacAddress}"
                                                                        Foreground="{StaticResource SecondaryText}"
                                                                        FontSize="9" />
@@ -1017,6 +1090,26 @@
                                                                        FontSize="9" />
                                                         </StackPanel>
                                                     </StackPanel>
+                                                    <Button Grid.Column="2"
+                                                            Width="28"
+                                                            Height="28"
+                                                            Margin="5,0,0,0"
+                                                            Padding="0"
+                                                            Background="{StaticResource InputBackground}"
+                                                            BorderBrush="{StaticResource Border}"
+                                                            BorderThickness="1"
+                                                            ToolTip="Open device details"
+                                                            AutomationProperties.Name="View device details"
+                                                            Click="DeviceDetailsButton_OnClick">
+                                                        <Path Width="13"
+                                                              Height="13"
+                                                              Data="M12,2 A10,10 0 1 1 12,22 A10,10 0 1 1 12,2 Z M12,10 V16 M12,7 V7.1"
+                                                              Stroke="{StaticResource Accent}"
+                                                              StrokeThickness="1.7"
+                                                              StrokeStartLineCap="Round"
+                                                              StrokeEndLineCap="Round"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
                                                 </Grid>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1039,6 +1132,12 @@
                                                         IsReadOnly="True"
                                                         ElementStyle="{StaticResource CenteredGridTextStyle}"
                                                         Binding="{Binding UploadRate}" />
+                                    <DataGridTextColumn Header="TODAY"
+                                                        Width="1*"
+                                                        MinWidth="98"
+                                                        IsReadOnly="True"
+                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
+                                                        Binding="{Binding TodayUsageText}" />
                                     <DataGridTemplateColumn Header="DOWNLOAD LIMIT" Width="1.6*" MinWidth="190">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -1189,18 +1288,20 @@
                                           StrokeLineJoin="Round"
                                           Stretch="Uniform" />
                                 </Border>
-                                <TextBlock Margin="0,12,0,0"
+                                <TextBlock x:Name="EmptyStateTitle"
+                                           Margin="0,12,0,0"
                                            Text="No devices observed yet"
                                            HorizontalAlignment="Center"
                                            FontSize="16"
                                            FontWeight="SemiBold" />
-                                <TextBlock Margin="0,5,0,0"
+                                <TextBlock x:Name="EmptyStateDescription"
+                                           Margin="0,5,0,0"
                                            Text="Choose an adapter and start control to observe this LAN."
                                            Foreground="{StaticResource SecondaryText}" />
                             </StackPanel>
                         </Grid>
 
-                        <Border Grid.Row="3"
+                        <Border Grid.Row="4"
                                 Padding="12,8"
                                 Background="{StaticResource InputBackground}"
                                 BorderBrush="{StaticResource Border}"
@@ -1314,7 +1415,7 @@
                                            FontSize="20"
                                            FontWeight="Bold" />
                                 <TextBlock Margin="0,5,0,0"
-                                           Text="Open a connected device to inspect the domains LANtern can observe."
+                                           Text="Open a connected device to inspect the domains SentryLAN can observe."
                                            Foreground="{StaticResource SecondaryText}"
                                            FontSize="12" />
                             </StackPanel>
@@ -2031,7 +2132,7 @@
                                            FontSize="20"
                                            FontWeight="Bold" />
                                 <TextBlock Margin="0,4,0,0"
-                                           Text="Download and upload are counted together while LANtern control is running. Type 0 for no limit."
+                                           Text="Download and upload are counted together while SentryLAN control is running. Type 0 for no limit."
                                            Foreground="{StaticResource SecondaryText}"
                                            TextWrapping="Wrap"
                                            FontSize="12" />
@@ -2386,7 +2487,7 @@
                                    TextWrapping="Wrap"
                                    FontSize="12" />
                         <TextBlock Margin="16,0,16,14"
-                                   Text="Quotas are enforced only while LANtern control is running on this computer, and only for IPv4 traffic of devices on this network."
+                                   Text="Quotas are enforced only while SentryLAN control is running on this computer, and only for IPv4 traffic of devices on this network."
                                    Foreground="{StaticResource SecondaryText}"
                                    TextWrapping="Wrap"
                                    FontSize="11" />

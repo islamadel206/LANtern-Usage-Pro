@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using Lantern.Core.Control;
@@ -43,6 +44,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private volatile bool restoring;
     private long forwardedPacketCount;
     private long droppedPacketCount;
+    private SendQueue? forwardingSendQueue;
+    private long forwardingQueueStartedAt;
+    private readonly object forwardingQueueSync = new();
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -416,6 +420,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     $"Network restoration reported an error; closing safely: {exception.Message}");
             }
 
+            DisposeForwardingQueue();
+
             if (arpDevice is not null)
             {
                 try
@@ -519,6 +525,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
                 if (status == GetPacketStatus.ReadTimeout)
                 {
+                    FlushForwardingQueueIfDue();
                     continue;
                 }
 
@@ -534,6 +541,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 }
 
                 ProcessForwardingFrame(capture.Data);
+                FlushForwardingQueueIfDue();
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -545,7 +553,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void ProcessForwardingFrame(ReadOnlySpan<byte> bytes)
     {
-        if (!controlling || frameRouter is null)
+        if (!controlling || restoring || frameRouter is null)
         {
             return;
         }
@@ -918,6 +926,17 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private async Task RestoreArpAsync()
     {
+        // Drain already-approved data frames before restoring the real ARP path.
+        // If a batch send fails, still continue with corrective ARP announcements.
+        try
+        {
+            FlushForwardingQueue();
+        }
+        catch (Exception exception)
+        {
+            RaiseStatus($"Forwarding queue could not be fully drained before restore: {exception.Message}");
+        }
+
         var clients = clientMappings.Mappings;
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
@@ -1097,19 +1116,79 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private void SendForwardingPacket(byte[] bytes)
     {
+        if (restoring)
+        {
+            return;
+        }
+
         // Some Wi-Fi drivers allow a second Npcap handle to capture but reject
         // packet injection through it with ERROR_BAD_UNIT (20). The ARP handle
-        // has already proven that it can inject on this adapter, and capture
-        // filters do not restrict packets sent through a handle.
+        // has already proven that it can inject on this adapter.
         var activeDevice = PacketInjectionPolicy.SelectHandle(arpDevice, forwardingDevice);
         var frames = PacketInjectionPolicy.PrepareFrames(bytes);
+        if (!SendQueue.IsHardwareAccelerated)
+        {
+            SendFramesIndividually(activeDevice, bytes.Length, frames);
+            return;
+        }
+
+        lock (forwardingQueueSync)
+        {
+            if (restoring)
+            {
+                return;
+            }
+
+            forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+            for (var index = 0; index < frames.Count; index++)
+            {
+                var frame = frames[index];
+                if (!forwardingSendQueue.Add(frame))
+                {
+                    FlushForwardingQueueCore();
+                    forwardingSendQueue ??= new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
+                    if (!forwardingSendQueue.Add(frame))
+                    {
+                        throw new InvalidOperationException(
+                            $"Npcap send queue cannot fit a {frame.Length}-byte frame.");
+                    }
+                }
+
+                if (forwardingQueueStartedAt == 0)
+                {
+                    forwardingQueueStartedAt = Stopwatch.GetTimestamp();
+                }
+
+                if (forwardingSendQueue.CurrentLength >= ForwardingBatchPolicy.FlushAtBytes)
+                {
+                    FlushForwardingQueueCore();
+                }
+            }
+        }
+    }
+
+    private void SendFramesIndividually(
+        LibPcapLiveDevice activeDevice,
+        int capturedLength,
+        IReadOnlyList<byte[]> frames)
+    {
         for (var index = 0; index < frames.Count; index++)
         {
+            if (restoring)
+            {
+                return;
+            }
+
             var frame = frames[index];
             try
             {
                 lock (arpSendSync)
                 {
+                    if (restoring)
+                    {
+                        return;
+                    }
+
                     activeDevice.SendPacket(frame);
                 }
             }
@@ -1118,10 +1197,79 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 var adapterName = profile?.Name ?? "unknown adapter";
                 throw new InvalidOperationException(
                     $"Npcap rejected a forwarded frame on '{adapterName}' " +
-                    $"(captured {bytes.Length} bytes, sending {frame.Length} bytes, " +
+                    $"(captured {capturedLength} bytes, sending {frame.Length} bytes, " +
                     $"segment {index + 1}/{frames.Count}): {exception.Message}",
                     exception);
             }
+        }
+    }
+
+    private void FlushForwardingQueueIfDue()
+    {
+        lock (forwardingQueueSync)
+        {
+            var queue = forwardingSendQueue;
+            if (queue is null || queue.CurrentLength == 0 || forwardingQueueStartedAt == 0)
+            {
+                return;
+            }
+
+            var age = Stopwatch.GetElapsedTime(forwardingQueueStartedAt);
+            if (ForwardingBatchPolicy.ShouldFlush(queue.CurrentLength, age))
+            {
+                FlushForwardingQueueCore();
+            }
+        }
+    }
+
+    private void FlushForwardingQueue()
+    {
+        lock (forwardingQueueSync)
+        {
+            FlushForwardingQueueCore();
+        }
+    }
+
+    private void FlushForwardingQueueCore()
+    {
+        var queue = forwardingSendQueue;
+        if (queue is null || queue.CurrentLength == 0)
+        {
+            return;
+        }
+
+        forwardingSendQueue = null;
+        forwardingQueueStartedAt = 0;
+        try
+        {
+            var activeDevice = PacketInjectionPolicy.SelectHandle(arpDevice, forwardingDevice);
+            var expectedLength = queue.CurrentLength;
+            int sentLength;
+            lock (arpSendSync)
+            {
+                sentLength = queue.Transmit(activeDevice, SendQueueTransmitModes.Normal);
+            }
+
+            if (sentLength != expectedLength)
+            {
+                throw new InvalidOperationException(
+                    $"Npcap forwarded {sentLength} of {expectedLength} queued bytes. " +
+                    "The forwarding loop is stopping to restore the network.");
+            }
+        }
+        finally
+        {
+            queue.Dispose();
+        }
+    }
+
+    private void DisposeForwardingQueue()
+    {
+        lock (forwardingQueueSync)
+        {
+            forwardingSendQueue?.Dispose();
+            forwardingSendQueue = null;
+            forwardingQueueStartedAt = 0;
         }
     }
 
