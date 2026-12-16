@@ -1232,17 +1232,51 @@ public sealed class PcapLanEngine : IAsyncDisposable
             return;
         }
 
-        for (var attempt = 0; attempt < 3; attempt++)
+        var pendingRestoration = new List<IPAddress>();
+        foreach (var pair in clients)
         {
-            foreach (var pair in clients)
+            var restored = false;
+            for (var attempt = 0; attempt < 3 && !restored; attempt++)
             {
-                SendRestoreFrames(pair, activeProfile, activeGatewayMac);
+                try
+                {
+                    SendRestoreFrames(pair, activeProfile, activeGatewayMac);
+                    restored = true;
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Corrective ARP restoration attempt failed",
+                        new InvalidOperationException(
+                            $"Device IP {pair.Key}; attempt {attempt + 1}/3.",
+                            exception));
+                    if (attempt < 2)
+                    {
+                        await Task.Delay(120);
+                    }
+                }
             }
 
-            await Task.Delay(120);
+            if (restored)
+            {
+                interceptedClients.TryRemove(pair.Key.ToString(), out _);
+            }
+            else
+            {
+                pendingRestoration.Add(pair.Key);
+            }
         }
 
-        interceptedClients.Clear();
+        if (pendingRestoration.Count > 0)
+        {
+            EngineDiagnostics.WriteMessage(
+                "Some corrective ARP mappings remain pending",
+                $"IP addresses: {string.Join(", ", pendingRestoration)}. " +
+                "Their entries remain in the recovery ledger.");
+            RaiseStatus(
+                $"Some devices did not accept corrective ARP frames yet: " +
+                $"{string.Join(", ", pendingRestoration)}. Restart the router or wait for ARP cache expiry if connectivity remains affected.");
+        }
     }
 
     private InterceptionTargets GetEffectiveInterceptionTargets(string macAddress)
@@ -1485,47 +1519,74 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private async Task RestoreFailedClientAsync(string normalizedMac)
     {
-        var client = interceptedClients.Values.FirstOrDefault(pair =>
-            string.Equals(
+        var clients = interceptedClients.Values
+            .Where(pair => string.Equals(
                 TrafficPolicy.NormalizeMac(pair.Value.ToString()),
                 normalizedMac,
-                StringComparison.OrdinalIgnoreCase));
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
-        if (client.Value is null || activeProfile is null || activeGatewayMac is null)
+        if (clients.Length == 0 || activeProfile is null || activeGatewayMac is null)
         {
             return;
         }
 
-        try
+        var failedAddresses = new List<IPAddress>();
+        foreach (var client in clients)
         {
-            for (var attempt = 0; attempt < 3; attempt++)
+            var restored = false;
+            for (var attempt = 0; attempt < 3 && !restored; attempt++)
             {
                 if (arpDevice is null)
                 {
-                    return;
+                    failedAddresses.Add(client.Key);
+                    break;
                 }
 
-                SendRestoreFrames(client, activeProfile, activeGatewayMac);
-                if (attempt < 2)
+                try
                 {
-                    await Task.Delay(80);
+                    SendRestoreFrames(client, activeProfile, activeGatewayMac);
+                    restored = true;
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Could not restore one IP mapping for an isolated device",
+                        new InvalidOperationException(
+                            $"Device {normalizedMac}; IP {client.Key}; attempt {attempt + 1}/3.",
+                            exception));
+                    if (attempt < 2)
+                    {
+                        await Task.Delay(80);
+                    }
                 }
             }
 
-            interceptedClients.TryRemove(client.Key.ToString(), out _);
+            if (restored)
+            {
+                interceptedClients.TryRemove(client.Key.ToString(), out _);
+            }
+            else
+            {
+                failedAddresses.Add(client.Key);
+            }
+        }
+
+        if (failedAddresses.Count == 0)
+        {
             RaiseStatus(
                 $"Forwarding to device {normalizedMac} repeatedly failed. Its normal router path " +
                 "was restored; other managed devices remain active.");
         }
-        catch (Exception exception)
+        else
         {
-            EngineDiagnostics.Write(
-                "Could not restore the isolated device after repeated forwarding failures",
-                exception);
+            EngineDiagnostics.WriteMessage(
+                "Some isolated-device ARP mappings remain pending restoration",
+                $"Device {normalizedMac}; IPs: {string.Join(", ", failedAddresses)}.");
             RaiseStatus(
-                $"Device {normalizedMac} forwarding failed repeatedly. Its ARP restoration will " +
-                "be retried during safe shutdown.");
+                $"Device {normalizedMac} was isolated after repeated forwarding failures, but " +
+                "some ARP mappings still need restoration: {string.Join(", ", failedAddresses)}.");
         }
     }
 
