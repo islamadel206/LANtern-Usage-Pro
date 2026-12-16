@@ -583,14 +583,6 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
 
         var result = frameRouter.Route(bytes);
-        if (result.Direction is not null && result.ClientMac is not null)
-        {
-            registry.RecordTraffic(
-                result.ClientMac,
-                result.Direction.Value,
-                result.MeteredByteCount);
-        }
-
         if (result.Direction == TrafficDirection.Upload &&
             result.ClientMac is not null &&
             result.Observation is { } observation)
@@ -621,7 +613,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         deviceKey,
                         direction,
                         kiloBytesPerSecond,
-                        result.Frame))
+                        result.Frame,
+                        result.MeteredByteCount,
+                        result.ClientMac))
                 {
                     Interlocked.Increment(ref droppedPacketCount);
                     return;
@@ -630,11 +624,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
             else
             {
                 SendForwardingPacket(result.Frame);
+                registry.RecordTraffic(
+                    result.ClientMac,
+                    direction,
+                    result.MeteredByteCount);
             }
 
-            // Account only after the paced queue accepted the frame (or the
-            // unrestricted forwarding path accepted it). Quotas see this update
-            // before the next packet is inspected.
+            // Account when the pacing queue accepts the frame so quota checks
+            // see pending traffic before the next packet is inspected. Live
+            // throughput is recorded later, when the pacer actually sends it.
             policy.Usage.Record(
                 deviceKey,
                 direction,
@@ -652,12 +650,20 @@ public sealed class PcapLanEngine : IAsyncDisposable
         try
         {
             await forwardingPacer.RunAsync(
-                bytes =>
+                (clientMac, direction, bytes, meteredByteCount) =>
                 {
-                    if (controlling && !restoring)
+                    if (!controlling || restoring)
                     {
-                        SendForwardingPacket(bytes);
+                        return;
                     }
+
+                    if (policy.GetRule(clientMac.ToString()).PauseInternet)
+                    {
+                        return;
+                    }
+
+                    SendForwardingPacket(bytes);
+                    registry.RecordTraffic(clientMac, direction, meteredByteCount);
                 },
                 () => restoring || !controlling,
                 cancellationToken);
