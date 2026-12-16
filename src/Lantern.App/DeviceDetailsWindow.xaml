@@ -49,7 +49,7 @@
                                FontSize="11"/>
                 </StackPanel>
             </StackPanel>
-            <Button Grid.Column="2" Width="30" Height="30" Padding="0"
+            <Button x:Name="CloseButton" Grid.Column="2" Width="30" Height="30" Padding="0"
                     VerticalAlignment="Top" Content="×"
                     Background="{StaticResource SurfaceRaised}"
                     Foreground="{StaticResource SecondaryText}"
@@ -78,7 +78,7 @@
                     Background="{StaticResource AccentDark}" BorderBrush="{StaticResource Accent}" BorderThickness="1">
                 <StackPanel>
                     <TextBlock Text="TODAY" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
-                    <TextBlock Margin="0,6,0,0" Text="{Binding TodayUsageText}" FontSize="16" FontWeight="Bold"/>
+                    <TextBlock x:Name="TodayUsageValue" Margin="0,6,0,0" Text="{Binding TodayUsageText}" FontSize="16" FontWeight="Bold"/>
                     <TextBlock Text="Total transferred" Foreground="{StaticResource SecondaryText}" FontSize="10"/>
                 </StackPanel>
             </Border>
@@ -99,7 +99,7 @@
 
                 <StackPanel Margin="0,0,10,18">
                     <TextBlock Text="IP ADDRESS" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
-                    <TextBlock Margin="0,5,0,0" Text="{Binding IpAddress}" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="IpAddressValue" Margin="0,5,0,0" Text="{Binding IpAddress}" FontSize="14" FontWeight="SemiBold"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="10,0,0,18">
                     <TextBlock Text="DEVICE TYPE" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
@@ -125,7 +125,7 @@
                         <StackPanel Margin="0,0,8,0">
                             <TextBlock Text="DOWNLOAD LIMIT" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
                             <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                                <TextBlock Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}}" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock x:Name="DownloadLimitValue" Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}}" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock Margin="5,2,0,0" Text="{Binding DownloadLimitUnit}" Foreground="{StaticResource SecondaryText}" FontSize="10"/>
                             </StackPanel>
                         </StackPanel>
