@@ -349,8 +349,9 @@ public sealed class DeviceViewModelTests
                             : "UploadLimitDisplayValue";
                         Assert.Equal(expectedPath, binding.Path.Path);
                         Assert.Equal(
-                            UpdateSourceTrigger.LostFocus,
+                            UpdateSourceTrigger.PropertyChanged,
                             binding.UpdateSourceTrigger);
+                        Assert.Equal(350, binding.Delay);
                         var unit = Assert.IsType<TextBlock>(templateRoot.FindName("LimitUnitText"));
                         var unitBinding = Assert.IsType<Binding>(
                             BindingOperations.GetBinding(unit, TextBlock.TextProperty));
