@@ -99,17 +99,28 @@ public sealed class TrafficPolicy
             return both;
         }
 
-        // Only redirect a device when a feature actually needs to inspect or
-        // control its traffic. Merely discovering a device must never put its
-        // normal internet path through this computer.
-        if (rules.ContainsKey(key) ||
-            Usage.GetQuota(key).HasLimit ||
-            (blockedDomains.TryGetValue(key, out var domains) && domains.Length > 0))
+        // Only redirect directions that require enforcement. A download-only
+        // cap must not pull uploads through this computer, and vice versa.
+        // Pauses and combined data quotas need both directions.
+        var rule = GetRule(key);
+        if (rule.PauseInternet || Usage.GetQuota(key).HasLimit)
         {
             return both;
         }
 
-        return InterceptionTargets.None;
+        var targets = InterceptionTargets.None;
+        if (rule.UploadKiloBytesPerSecond > 0 ||
+            (blockedDomains.TryGetValue(key, out var domains) && domains.Length > 0))
+        {
+            targets |= InterceptionTargets.Client;
+        }
+
+        if (rule.DownloadKiloBytesPerSecond > 0)
+        {
+            targets |= InterceptionTargets.Gateway;
+        }
+
+        return targets;
     }
 
     public void RemoveRule(string macAddress) => rules.TryRemove(NormalizeMac(macAddress), out _);
