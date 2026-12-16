@@ -324,9 +324,11 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            SetStatus(exception.Message, false);
+            EngineDiagnostics.Write("Start control command failed", exception);
+            var detailsPath = EngineDiagnostics.LogPath;
+            SetStatus($"{exception.Message}  |  Details: {detailsPath}", false);
             MessageBox.Show(
-                exception.Message,
+                $"{exception.Message}\n\nDiagnostic details were saved to:\n{detailsPath}",
                 "Could not start LAN control",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
