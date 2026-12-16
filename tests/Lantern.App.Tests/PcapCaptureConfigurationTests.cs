@@ -24,5 +24,7 @@ public sealed class PcapCaptureConfigurationTests
         Assert.True(configuration.Immediate);
         Assert.InRange(configuration.ReadTimeout, 0, 1);
         Assert.Equal(0, configuration.MinToCopy);
+        Assert.Equal(16 * 1024 * 1024, configuration.BufferSize);
+        Assert.Equal(16 * 1024 * 1024, configuration.KernelBufferSize);
     }
 }
