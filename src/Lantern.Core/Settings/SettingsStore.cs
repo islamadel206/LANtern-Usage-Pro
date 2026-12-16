@@ -160,6 +160,7 @@ public sealed class SettingsStore
         var normalized = new AppSettings
         {
             DisableUpdateChecks = settings.DisableUpdateChecks,
+            TrackAllDeviceUsage = settings.TrackAllDeviceUsage,
             LastUpdateCheckUtc = settings.LastUpdateCheckUtc?.ToUniversalTime(),
             WeekStartsOn = Enum.IsDefined(settings.WeekStartsOn)
                 ? settings.WeekStartsOn
