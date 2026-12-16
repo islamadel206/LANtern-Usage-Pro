@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Media;
 
 namespace Lantern.App.ViewModels;
 
@@ -10,14 +9,18 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     private string deviceName;
     private string ipAddress;
     private bool isExpanded;
+#if WINDOWS
     private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+#endif
 
     public DeviceActivityGroupViewModel(string macKey, string deviceName, string ipAddress)
     {
         MacKey = macKey;
         this.deviceName = deviceName;
         this.ipAddress = ipAddress;
+#if WINDOWS
         RefreshDeviceIcon();
+#endif
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -30,9 +33,12 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
         private set => SetField(ref deviceName, value);
     }
 
+#if WINDOWS
     public DeviceIconKind DeviceType => deviceIconKind;
 
-    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
+    public System.Windows.Media.Geometry DeviceIconGeometry =>
+        DeviceIconCatalog.GetGeometry(deviceIconKind);
+#endif
 
     public string IpAddress
     {
@@ -65,9 +71,12 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
     {
         DeviceName = latestDeviceName;
         IpAddress = latestIpAddress;
+#if WINDOWS
         RefreshDeviceIcon();
+#endif
     }
 
+#if WINDOWS
     private void RefreshDeviceIcon()
     {
         var next = DeviceIconCatalog.Classify(DeviceName);
@@ -78,6 +87,7 @@ public sealed class DeviceActivityGroupViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(DeviceIconGeometry));
         }
     }
+#endif
 
     public void AddDomain(DeviceActivityViewModel activity)
     {

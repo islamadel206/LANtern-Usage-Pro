@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Media;
 using Lantern.Core.Devices;
 using Lantern.Core.Settings;
 
@@ -24,7 +23,9 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private bool pauseInternet;
     private bool isProtected;
     private bool isLocalDevice;
+#if WINDOWS
     private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+#endif
     private bool isOnline = true;
     private string protectedReason = string.Empty;
 
@@ -57,16 +58,21 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref displayName, value))
             {
                 OnPropertyChanged(nameof(EditableName));
+#if WINDOWS
                 RefreshDeviceIcon();
+#endif
             }
         }
     }
 
     public string? Alias => alias;
 
+#if WINDOWS
     public DeviceIconKind DeviceType => deviceIconKind;
 
-    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
+    public System.Windows.Media.Geometry DeviceIconGeometry =>
+        DeviceIconCatalog.GetGeometry(deviceIconKind);
+#endif
 
     public string EditableName
     {
@@ -288,7 +294,9 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             ? snapshot.HostName
             : $"Device {IpAddress}";
         DisplayName = this.alias ?? automaticName;
+#if WINDOWS
         RefreshDeviceIcon();
+#endif
         DownloadBytesPerSecond = snapshot.DownloadBytesPerSecond;
         UploadBytesPerSecond = snapshot.UploadBytesPerSecond;
         DownloadRate = FormatRate(snapshot.DownloadBytesPerSecond);
@@ -296,6 +304,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         TotalRate = snapshot.TotalBytesPerSecond;
     }
 
+#if WINDOWS
     private void RefreshDeviceIcon()
     {
         var name = string.Join(
@@ -310,6 +319,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(DeviceIconGeometry));
         }
     }
+#endif
 
     public void SetDeviceRole(
         bool isProtectedDevice,
@@ -319,7 +329,9 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         IsLocalDevice = isLocalDevice;
         IsProtected = isProtectedDevice;
         ProtectedReason = protectedDeviceReason;
+#if WINDOWS
         RefreshDeviceIcon();
+#endif
     }
 
     public void SetPresence(bool online)

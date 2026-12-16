@@ -54,7 +54,7 @@ public sealed class FrameRouterTests
     }
 
     [Fact]
-    public void Route_DownloadMetersTcpPayloadWithoutNetworkHeaders()
+    public void Route_DownloadMetersCompleteTcpPacketIncludingNetworkHeaders()
     {
         var frame = BuildTcpIpv4Frame(
             destinationMac: LocalMac,
@@ -67,7 +67,7 @@ public sealed class FrameRouterTests
         var result = router.Route(frame);
 
         Assert.Equal(FrameAction.Forward, result.Action);
-        Assert.Equal(100, result.MeteredByteCount);
+        Assert.Equal(140, result.MeteredByteCount);
     }
 
     [Fact]

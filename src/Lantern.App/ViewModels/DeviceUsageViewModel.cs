@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using System.Windows.Media;
 using Lantern.Core.Usage;
 
 namespace Lantern.App.ViewModels;
@@ -105,7 +104,9 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
     private bool throttleInsteadOfBlock;
     private int throttleKiloBytesPerSecond;
     private bool isLocalDevice;
+#if WINDOWS
     private DeviceIconKind deviceIconKind = DeviceIconKind.Unknown;
+#endif
 
     public DeviceUsageViewModel(
         string macKey,
@@ -129,9 +130,12 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
     public IReadOnlyList<UsagePeriodViewModel> Periods { get; }
 
+#if WINDOWS
     public DeviceIconKind DeviceType => deviceIconKind;
 
-    public Geometry DeviceIconGeometry => DeviceIconCatalog.GetGeometry(deviceIconKind);
+    public System.Windows.Media.Geometry DeviceIconGeometry =>
+        DeviceIconCatalog.GetGeometry(deviceIconKind);
+#endif
 
     /// <summary>The device name. Typing a new one saves it as the device's alias.</summary>
     public string DisplayName
@@ -148,7 +152,9 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
 
             displayName = trimmed;
             OnPropertyChanged();
+#if WINDOWS
             RefreshDeviceIcon();
+#endif
             _ = renamed(this, trimmed);
         }
     }
@@ -233,7 +239,9 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             if (SetField(ref isLocalDevice, value))
             {
                 OnPropertyChanged(nameof(CanEditQuota));
+#if WINDOWS
                 RefreshDeviceIcon();
+#endif
             }
         }
     }
@@ -287,11 +295,14 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(DisplayName));
         }
 
+#if WINDOWS
         RefreshDeviceIcon();
+#endif
         Details = string.IsNullOrWhiteSpace(ip) ? mac : $"{ip}   ·   {mac}";
         IsOnline = online;
     }
 
+#if WINDOWS
     private void RefreshDeviceIcon()
     {
         var next = DeviceIconCatalog.Classify(displayName, IsLocalDevice);
@@ -302,6 +313,7 @@ public sealed class DeviceUsageViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(DeviceIconGeometry));
         }
     }
+#endif
 
     public void Update(QuotaProgress progress)
     {

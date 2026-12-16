@@ -1,3 +1,4 @@
+#if WINDOWS
 using System.Windows.Media;
 
 namespace Lantern.App.ViewModels;
@@ -110,3 +111,5 @@ public static class DeviceIconCatalog
         return geometry;
     }
 }
+
+#endif
