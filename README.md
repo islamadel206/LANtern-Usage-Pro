@@ -42,6 +42,7 @@ use case.
 - Apply independent download and upload limits in `KB/s`.
 - Keep the connected-device list and each device's download/upload limit editors together on the Overview dashboard. The table scrolls internally when there are many devices or a narrow window.
 - Hide the main window to the notification area with the **X** button; left-click the tray icon to restore, or select **Exit** in its context menu to stop control and close safely.
+- The tray menu's **Exit** command saves settings and usage history, stops active LAN control, and then closes the application.
 - Use adaptive increments: speed caps step by 100 KB/s below 1 MB/s and 500 KB/s at or above 1 MB/s; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
 - Pause and restore a device's IPv4 internet connection.
 - Observe domains through DNS queries, TLS server names, and plain HTTP host
