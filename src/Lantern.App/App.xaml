@@ -3,22 +3,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="WindowBackground" Color="#08090B" />
-        <SolidColorBrush x:Key="SidebarBackground" Color="#060708" />
-        <SolidColorBrush x:Key="Surface" Color="#101114" />
-        <SolidColorBrush x:Key="SurfaceRaised" Color="#171317" />
-        <SolidColorBrush x:Key="SurfaceHover" Color="#21171B" />
-        <SolidColorBrush x:Key="InputBackground" Color="#0C0B0D" />
-        <SolidColorBrush x:Key="Border" Color="#2B2226" />
-        <SolidColorBrush x:Key="PrimaryText" Color="#F4EEF0" />
-        <SolidColorBrush x:Key="SecondaryText" Color="#A89095" />
-        <SolidColorBrush x:Key="Accent" Color="#D72C43" />
-        <SolidColorBrush x:Key="AccentDark" Color="#261014" />
-        <SolidColorBrush x:Key="DownloadAccent" Color="#D72C43" />
-        <SolidColorBrush x:Key="UploadAccent" Color="#9B6670" />
-        <SolidColorBrush x:Key="Success" Color="#68C08A" />
-        <SolidColorBrush x:Key="Danger" Color="#F06473" />
-        <SolidColorBrush x:Key="DangerDark" Color="#2C1117" />
+        <SolidColorBrush x:Key="WindowBackground" Color="#0B0F14" />
+        <SolidColorBrush x:Key="SidebarBackground" Color="#080C11" />
+        <SolidColorBrush x:Key="Surface" Color="#131A22" />
+        <SolidColorBrush x:Key="SurfaceRaised" Color="#1B242E" />
+        <SolidColorBrush x:Key="SurfaceHover" Color="#26323E" />
+        <SolidColorBrush x:Key="InputBackground" Color="#0E141B" />
+        <SolidColorBrush x:Key="Border" Color="#303C48" />
+        <SolidColorBrush x:Key="PrimaryText" Color="#F3F6F8" />
+        <SolidColorBrush x:Key="SecondaryText" Color="#AAB7C4" />
+        <SolidColorBrush x:Key="Accent" Color="#E4546C" />
+        <SolidColorBrush x:Key="AccentDark" Color="#351923" />
+        <SolidColorBrush x:Key="DownloadAccent" Color="#E4546C" />
+        <SolidColorBrush x:Key="UploadAccent" Color="#55BBD4" />
+        <SolidColorBrush x:Key="Success" Color="#5BC98F" />
+        <SolidColorBrush x:Key="Danger" Color="#F36B79" />
+        <SolidColorBrush x:Key="DangerDark" Color="#35191F" />
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
@@ -164,16 +164,16 @@
         <Style x:Key="MetricCardStyle"
                TargetType="Border"
                BasedOn="{StaticResource CardBorderStyle}">
-            <Setter Property="Padding" Value="18,16" />
-            <Setter Property="Margin" Value="0,0,12,12" />
-            <Setter Property="MinHeight" Value="106" />
+            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="MinHeight" Value="84" />
         </Style>
 
         <Style TargetType="Button">
-            <Setter Property="MinHeight" Value="42" />
-            <Setter Property="MinWidth" Value="44" />
-            <Setter Property="Padding" Value="16,8" />
-            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="MinWidth" Value="42" />
+            <Setter Property="Padding" Value="13,7" />
+            <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
             <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border}" />
@@ -241,9 +241,9 @@
         <Style x:Key="NavButtonStyle"
                TargetType="Button"
                BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="MinHeight" Value="48" />
-            <Setter Property="Margin" Value="0,0,0,8" />
-            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="MinHeight" Value="42" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Padding" Value="14,8" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -251,8 +251,8 @@
         </Style>
 
         <Style TargetType="ComboBox">
-            <Setter Property="MinHeight" Value="44" />
-            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="10,5" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
             <Setter Property="Background" Value="{StaticResource InputBackground}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border}" />
@@ -364,8 +364,8 @@
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="Padding" Value="9,6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="8,5" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
             <Setter Property="Background" Value="{StaticResource InputBackground}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border}" />
@@ -415,20 +415,20 @@
             <Setter Property="GridLinesVisibility" Value="Horizontal" />
             <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource Border}" />
             <Setter Property="RowBackground" Value="{StaticResource Surface}" />
-            <Setter Property="AlternatingRowBackground" Value="#131014" />
+            <Setter Property="AlternatingRowBackground" Value="{StaticResource SurfaceRaised}" />
             <Setter Property="HeadersVisibility" Value="Column" />
             <Setter Property="CanUserAddRows" Value="False" />
             <Setter Property="CanUserDeleteRows" Value="False" />
             <Setter Property="CanUserResizeRows" Value="False" />
-            <Setter Property="RowHeight" Value="64" />
-            <Setter Property="ColumnHeaderHeight" Value="42" />
+            <Setter Property="RowHeight" Value="62" />
+            <Setter Property="ColumnHeaderHeight" Value="38" />
             <Setter Property="SelectionMode" Value="Single" />
             <Setter Property="SelectionUnit" Value="FullRow" />
             <Setter Property="RowHeaderWidth" Value="0" />
         </Style>
 
         <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#0D0C0E" />
+            <Setter Property="Background" Value="{StaticResource SidebarBackground}" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
@@ -439,12 +439,12 @@
 
         <Style TargetType="DataGridCell">
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Padding" Value="10,4" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
             <Style.Triggers>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#271318" />
+                    <Setter Property="Background" Value="{StaticResource AccentDark}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -473,7 +473,7 @@
                                     HorizontalAlignment="Left"
                                     VerticalAlignment="Center"
                                     CornerRadius="12"
-                                    Background="#30282B"
+                                    Background="{StaticResource SurfaceHover}"
                                     BorderBrush="{StaticResource Border}"
                                     BorderThickness="1">
                                 <Ellipse x:Name="Thumb"
