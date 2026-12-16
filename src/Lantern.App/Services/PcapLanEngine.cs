@@ -159,7 +159,8 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 clients,
                 policy,
                 enforceRateLimits: false,
-                recordUsageImmediately: false);
+                recordUsageImmediately: false,
+                deferQuotaEnforcement: true);
 
             RaiseStatus("Loading devices already observed by Windows…");
             engineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -602,6 +603,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
             result.Direction is { } direction)
         {
             var deviceKey = TrafficPolicy.NormalizeMac(result.ClientMac.ToString());
+            var quota = policy.GetQuotaEnforcement(deviceKey);
+            if (quota.State == Lantern.Core.Usage.QuotaState.Blocked)
+            {
+                Interlocked.Increment(ref droppedPacketCount);
+                return;
+            }
+
             var rule = policy.GetRule(deviceKey);
             var kiloBytesPerSecond = direction == TrafficDirection.Download
                 ? rule.DownloadKiloBytesPerSecond
@@ -618,25 +626,26 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         result.ClientMac))
                 {
                     Interlocked.Increment(ref droppedPacketCount);
-                    return;
                 }
-            }
-            else
-            {
-                SendForwardingPacket(result.Frame);
-                registry.RecordTraffic(
-                    result.ClientMac,
-                    direction,
-                    result.MeteredByteCount);
+
+                return;
             }
 
-            // Account when the pacing queue accepts the frame so quota checks
-            // see pending traffic before the next packet is inspected. Live
-            // throughput is recorded later, when the pacer actually sends it.
+            if (!policy.ShouldForwardUnderQuota(deviceKey, direction, result.Frame.Length))
+            {
+                Interlocked.Increment(ref droppedPacketCount);
+                return;
+            }
+
+            SendForwardingPacket(result.Frame);
             policy.Usage.Record(
                 deviceKey,
                 direction,
                 Math.Max(0, result.MeteredByteCount));
+            registry.RecordTraffic(
+                result.ClientMac,
+                direction,
+                result.MeteredByteCount);
             Interlocked.Increment(ref forwardedPacketCount);
         }
         else if (result.Action == FrameAction.Drop)
@@ -657,13 +666,21 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         return;
                     }
 
-                    if (policy.GetRule(clientMac.ToString()).PauseInternet)
+                    var deviceKey = TrafficPolicy.NormalizeMac(clientMac.ToString());
+                    if (policy.GetRule(deviceKey).PauseInternet ||
+                        !policy.ShouldForwardUnderQuota(deviceKey, direction, bytes.Length))
                     {
+                        Interlocked.Increment(ref droppedPacketCount);
                         return;
                     }
 
                     SendForwardingPacket(bytes);
+                    policy.Usage.Record(
+                        deviceKey,
+                        direction,
+                        Math.Max(0, meteredByteCount));
                     registry.RecordTraffic(clientMac, direction, meteredByteCount);
+                    Interlocked.Increment(ref forwardedPacketCount);
                 },
                 () => restoring || !controlling,
                 cancellationToken);
