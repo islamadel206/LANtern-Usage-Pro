@@ -117,6 +117,8 @@ public partial class MainWindow : Window
             new SortDescription(nameof(DomainPresetRuleViewModel.DeviceName), ListSortDirection.Ascending));
         domainPresetRuleView.SortDescriptions.Add(
             new SortDescription(nameof(DomainPresetRuleViewModel.PresetName), ListSortDirection.Ascending));
+
+        SetVisiblePage(OverviewSection);
     }
 
     public ObservableCollection<DeviceViewModel> Devices { get; } = [];
@@ -1795,7 +1797,9 @@ public partial class MainWindow : Window
         AdapterStrip.Visibility = overviewVisibility;
         MetricsPanel.Visibility = overviewVisibility;
         ActivitySection.Visibility = overviewVisibility;
-        DeviceSection.Visibility = overviewVisibility;
+        DeviceSection.Visibility = target == DeviceSection
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         WebsiteActivitySection.Visibility = target == WebsiteActivitySection
             ? Visibility.Visible
             : Visibility.Collapsed;
