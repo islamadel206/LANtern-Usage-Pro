@@ -1088,6 +1088,11 @@
                                                                        Text="{Binding ProtectedReason}"
                                                                        Foreground="{StaticResource Accent}"
                                                                        FontSize="9" />
+                                                            <TextBlock Margin="8,0,0,0"
+                                                                       Text="{Binding SpeedLimitStatus}"
+                                                                       Foreground="{StaticResource Success}"
+                                                                       FontSize="9"
+                                                                       FontWeight="SemiBold" />
                                                         </StackPanel>
                                                     </StackPanel>
                                                     <Button Grid.Column="2"
