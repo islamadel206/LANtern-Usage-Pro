@@ -32,7 +32,7 @@ public sealed class DeviceViewModelTests
         var bytes = File.ReadAllBytes(iconPath);
         Assert.True(bytes.Length > 6);
         Assert.Equal(new byte[] { 0, 0, 1, 0 }, bytes[..4]);
-        Assert.Equal(5, BitConverter.ToUInt16(bytes, 4));
+        Assert.Equal(3, BitConverter.ToUInt16(bytes, 4));
     }
 
     [Fact]
@@ -281,9 +281,17 @@ public sealed class DeviceViewModelTests
                     var deviceMetadata = Assert.IsType<StackPanel>(
                         deviceIdentity.FindName("DeviceMetadata"));
                     Assert.Equal(new Thickness(0), deviceMetadata.Margin);
+                    var deviceType = Assert.IsType<TextBlock>(
+                        deviceIdentity.FindName("DeviceTypeText"));
+                    var deviceTypeBinding = Assert.IsType<Binding>(
+                        BindingOperations.GetBinding(deviceType, TextBlock.TextProperty));
+                    Assert.Equal("DeviceTypeLabel", deviceTypeBinding.Path.Path);
                     var macAddress = Assert.IsType<TextBlock>(
                         deviceIdentity.FindName("DeviceMacAddress"));
                     Assert.Equal(9, macAddress.FontSize);
+                    var todayColumn = Assert.IsType<DataGridTextColumn>(
+                        Assert.Single(deviceGrid.Columns, candidate => Equals(candidate.Header, "TODAY")));
+                    Assert.Equal("TodayUsageText", Assert.IsType<Binding>(todayColumn.Binding).Path.Path);
                     var xaml = File.ReadAllText(Path.Combine(
                         GetProjectRoot(),
                         "src",
@@ -448,6 +456,21 @@ public sealed class DeviceViewModelTests
                     Assert.Equal(
                         new[] { "Phone A", "Phone B", "Gateway" },
                         deviceView.Cast<DeviceViewModel>().Select(device => device.DisplayName));
+
+                    phoneB.SetTodayUsage(12_345);
+                    Assert.Equal("12.35 KB", phoneB.TodayUsageText);
+                    var searchBox = Assert.IsType<TextBox>(window.FindName("DeviceSearchBox"));
+                    searchBox.Text = "Phone A";
+                    Assert.Single(deviceView.Cast<DeviceViewModel>());
+                    Assert.Equal("Phone A", deviceView.Cast<DeviceViewModel>().Single().DisplayName);
+                    searchBox.Text = string.Empty;
+
+                    var sortSelector = Assert.IsType<ComboBox>(window.FindName("DeviceSortSelector"));
+                    sortSelector.SelectedIndex = 1;
+                    Assert.Equal(
+                        new[] { "Phone B", "Phone A", "Gateway" },
+                        deviceView.Cast<DeviceViewModel>().Select(device => device.DisplayName));
+                    sortSelector.SelectedIndex = 0;
 
                     var topStatus = Assert.IsType<TextBlock>(window.FindName("TopStatusText"));
                     var uptime = Assert.IsType<TextBlock>(window.FindName("UptimeText"));
