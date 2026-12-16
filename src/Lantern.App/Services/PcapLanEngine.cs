@@ -565,7 +565,18 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 // Npcap can report a PacketRead status without a usable payload
                 // on some wireless-driver edge cases. Ignore that single record
                 // instead of terminating the entire control session.
-                var frameData = capture.Data;
+                byte[]? frameData;
+                try
+                {
+                    frameData = capture.Data;
+                }
+                catch (NullReferenceException exception)
+                {
+                    Interlocked.Increment(ref droppedPacketCount);
+                    EngineDiagnostics.Write("Npcap returned a packet without an initialized capture buffer", exception);
+                    continue;
+                }
+
                 if (frameData is null || frameData.Length < 14)
                 {
                     Interlocked.Increment(ref droppedPacketCount);
