@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sentrylan-windows-build-v040
+  group: sentrylan-windows-build-v041
   cancel-in-progress: true
 
 jobs:
