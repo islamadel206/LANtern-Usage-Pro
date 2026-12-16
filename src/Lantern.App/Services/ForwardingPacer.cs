@@ -120,12 +120,9 @@ public sealed class ForwardingPacer
         {
             var retained = new PriorityQueue<ScheduledFrame, long>();
             var retainedBytes = 0;
-            foreach (var key in queuedBytesByFlow.Keys
-                         .Where(key => key.MacAddress == normalized)
-                         .ToArray())
-            {
-                queuedBytesByFlow.Remove(key);
-            }
+            // Rebuild the ledger from retained frames. Keeping the old counts
+            // and adding retained frames again double-counted every other device.
+            queuedBytesByFlow.Clear();
 
             foreach (var item in queue.UnorderedItems)
             {
