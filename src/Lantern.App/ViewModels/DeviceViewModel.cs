@@ -208,6 +208,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(UploadLimitDisplayValue));
                 OnPropertyChanged(nameof(UploadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
+                OnPropertyChanged(nameof(SpeedLimitStatus));
                 _ = changed(this);
             }
         }
@@ -318,6 +319,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(DownloadLimitUnit));
         OnPropertyChanged(nameof(UploadLimitDisplayValue));
         OnPropertyChanged(nameof(UploadLimitUnit));
+        OnPropertyChanged(nameof(SpeedLimitStatus));
         OnPropertyChanged(nameof(PauseInternet));
         OnPropertyChanged(nameof(HasActiveRule));
         IsProtected = isProtectedDevice;
