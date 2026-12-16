@@ -29,7 +29,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     private DeviceKind deviceIconKind = DeviceKind.Unknown;
 #endif
     private bool isOnline = true;
-    private string protectedReason = string.Empty;\n    private long todayUsageBytes;
+    private string protectedReason = string.Empty;
+    private long todayUsageBytes;
 
     public DeviceViewModel(Func<DeviceViewModel, Task> changed)
     {
@@ -74,6 +75,23 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 
     public System.Windows.Media.Geometry DeviceIconGeometry =>
         DeviceIconCatalog.GetGeometry(deviceIconKind);
+
+    public string DeviceTypeLabel => deviceIconKind switch
+    {
+        DeviceKind.Desktop => "Computer",
+        DeviceKind.Laptop => "Laptop",
+        DeviceKind.Mobile => "Mobile",
+        DeviceKind.Tablet => "Tablet",
+        DeviceKind.Television => "TV",
+        DeviceKind.Router => "Router",
+        DeviceKind.Printer => "Printer",
+        DeviceKind.Console => "Console",
+        DeviceKind.Camera => "Camera",
+        DeviceKind.Speaker => "Speaker",
+        DeviceKind.Watch => "Watch",
+        DeviceKind.SmartHome => "Smart home",
+        _ => "Unknown device",
+    };
 #endif
 
     public string EditableName
@@ -244,6 +262,22 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
     public bool HasActiveRule =>
         CanControl && (PauseInternet || DownloadLimit > 0 || UploadLimit > 0);
 
+    public long TodayUsageBytes
+    {
+        get => todayUsageBytes;
+        private set
+        {
+            if (SetField(ref todayUsageBytes, Math.Max(0, value)))
+            {
+                OnPropertyChanged(nameof(TodayUsageText));
+            }
+        }
+    }
+
+    public string TodayUsageText => FormatBytes(TodayUsageBytes);
+
+    public void SetTodayUsage(long totalBytes) => TodayUsageBytes = totalBytes;
+
     public string ProtectedReason
     {
         get => protectedReason;
@@ -323,6 +357,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             deviceIconKind = next;
             OnPropertyChanged(nameof(DeviceType));
+            OnPropertyChanged(nameof(DeviceTypeLabel));
             OnPropertyChanged(nameof(DeviceIconGeometry));
         }
     }
