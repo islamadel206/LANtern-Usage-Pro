@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: sentrylan-windows-build-v042
+  group: sentrylan-windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
