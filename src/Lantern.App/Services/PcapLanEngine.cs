@@ -556,12 +556,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 // Npcap can report a PacketRead status without a usable payload
                 // on some wireless-driver edge cases. Ignore that single record
                 // instead of terminating the entire control session.
-                if (capture.Data is not { Length: >= 14 } frameData)
+                var frameData = capture.Data;
+                if (frameData is null || frameData.Length < 14)
                 {
                     Interlocked.Increment(ref droppedPacketCount);
                     EngineDiagnostics.Write(
                         "Npcap returned an empty or truncated frame",
-                        new InvalidDataException($"PacketRead returned {capture.Data?.Length ?? 0} bytes."));
+                        new InvalidDataException($"PacketRead returned {frameData?.Length ?? 0} bytes."));
                     continue;
                 }
 
@@ -590,11 +591,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
         if (DhcpHostNameParser.TryParse(bytes, out var dhcpHost))
         {
             registry.SetHostName(dhcpHost.MacAddress, dhcpHost.HostName);
-            DeviceIdentityLearned?.Invoke(
-                this,
-                new DeviceIdentityLearnedEventArgs(
-                    dhcpHost.MacAddress,
-                    dhcpHost.HostName));
+            PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(
+                dhcpHost.MacAddress,
+                dhcpHost.HostName));
         }
 
         var result = frameRouter.Route(bytes);
@@ -602,13 +601,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
             result.ClientMac is not null &&
             result.Observation is { } observation)
         {
-            DeviceDomainObserved?.Invoke(
-                this,
-                new DeviceDomainObservedEventArgs(
-                    result.ClientMac,
-                    observation,
-                    DateTimeOffset.UtcNow,
-                    result.BlockedByDomain));
+            PublishDeviceDomainObserved(new DeviceDomainObservedEventArgs(
+                result.ClientMac,
+                observation,
+                DateTimeOffset.UtcNow,
+                result.BlockedByDomain));
         }
 
         if (result.Action == FrameAction.Forward &&
@@ -776,9 +773,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 registry.SetHostName(mac, acceptedName);
                 if (isNewClaim)
                 {
-                    DeviceIdentityLearned?.Invoke(
-                        this,
-                        new DeviceIdentityLearnedEventArgs(mac, acceptedName));
+                    PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(mac, acceptedName));
                 }
 
                 return;
@@ -879,9 +874,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         registry.Observe(ipv4.Source, ipv4.SourceMac, now, visibleName);
         if (uniqueIdentity && isNewClaim)
         {
-            DeviceIdentityLearned?.Invoke(
-                this,
-                new DeviceIdentityLearnedEventArgs(ipv4.SourceMac, acceptedName));
+            PublishDeviceIdentityLearned(new DeviceIdentityLearnedEventArgs(ipv4.SourceMac, acceptedName));
         }
     }
 
@@ -1414,16 +1407,59 @@ public sealed class PcapLanEngine : IAsyncDisposable
         _ = Task.Run(StopAsync);
     }
 
-    private void RaiseStatus(string message) => StatusChanged?.Invoke(this, message);
+    private void PublishDeviceIdentityLearned(DeviceIdentityLearnedEventArgs eventArgs)
+    {
+        try
+        {
+            DeviceIdentityLearned?.Invoke(this, eventArgs);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Device identity notification handler failed", exception);
+        }
+    }
+
+    private void PublishDeviceDomainObserved(DeviceDomainObservedEventArgs eventArgs)
+    {
+        try
+        {
+            DeviceDomainObserved?.Invoke(this, eventArgs);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Domain activity notification handler failed", exception);
+        }
+    }
+
+    private void RaiseStatus(string message)
+    {
+        try
+        {
+            StatusChanged?.Invoke(this, message);
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Status notification handler failed", exception);
+        }
+    }
 
     private void RaiseStateChanged(
         bool isRunning,
         string statusMessage,
-        string? failureMessage = null) =>
-        StateChanged?.Invoke(
-            this,
-            new PcapEngineStateChangedEventArgs(
-                isRunning,
-                statusMessage,
-                failureMessage));
+        string? failureMessage = null)
+    {
+        try
+        {
+            StateChanged?.Invoke(
+                this,
+                new PcapEngineStateChangedEventArgs(
+                    isRunning,
+                    statusMessage,
+                    failureMessage));
+        }
+        catch (Exception exception)
+        {
+            EngineDiagnostics.Write("Engine state notification handler failed", exception);
+        }
+    }
 }
