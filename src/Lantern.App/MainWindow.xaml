@@ -83,13 +83,13 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="CaptionSurface"
                                         Property="Background"
-                                        Value="#A31F34" />
+                                        Value="{StaticResource Accent}" />
                                 <Setter Property="Foreground" Value="White" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="CaptionSurface"
                                         Property="Background"
-                                        Value="#7C1425" />
+                                        Value="#A82D45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -107,7 +107,7 @@
                BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="#0A090B" />
+            <Setter Property="Background" Value="{StaticResource SidebarBackground}" />
             <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -151,7 +151,7 @@
                                                         VerticalAlignment="Center"
                                                         CornerRadius="7"
                                                         Background="{StaticResource AccentDark}"
-                                                        BorderBrush="#522029"
+                                                        BorderBrush="{StaticResource AccentDark}"
                                                         BorderThickness="1">
                                                     <Path x:Name="Chevron"
                                                           Width="8"
@@ -218,7 +218,7 @@
             <Setter Property="Minimum" Value="0" />
             <Setter Property="Maximum" Value="100" />
             <Setter Property="Foreground" Value="{StaticResource Accent}" />
-            <Setter Property="Background" Value="#2B2226" />
+            <Setter Property="Background" Value="{StaticResource Border}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
@@ -243,8 +243,8 @@
         <Style x:Key="LimitEditorBorderStyle" TargetType="Border">
             <Setter Property="Width" Value="168" />
             <Setter Property="Height" Value="42" />
-            <Setter Property="Background" Value="#111014" />
-            <Setter Property="BorderBrush" Value="#67404A" />
+            <Setter Property="Background" Value="{StaticResource InputBackground}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border}" />
             <Setter Property="BorderThickness" Value="1.2" />
             <Setter Property="CornerRadius" Value="8" />
             <Style.Triggers>
@@ -282,8 +282,8 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Background" Value="#4A1B26" />
-            <Setter Property="Foreground" Value="#FFE8ED" />
+            <Setter Property="Background" Value="{StaticResource AccentDark}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
             <Setter Property="Delay" Value="450" />
             <Setter Property="Interval" Value="90" />
             <Setter Property="Cursor" Value="Hand" />
@@ -294,7 +294,7 @@
                     <ControlTemplate TargetType="RepeatButton">
                         <Border x:Name="StepSurface"
                                 Background="{TemplateBinding Background}"
-                                BorderBrush="#A84A5D"
+                                BorderBrush="{StaticResource Accent}"
                                 BorderThickness="1"
                                 CornerRadius="4">
                             <Path x:Name="StepArrow"
@@ -317,16 +317,16 @@
                                         Value="{StaticResource Accent}" />
                                 <Setter TargetName="StepSurface"
                                         Property="BorderBrush"
-                                        Value="#FFD5DC" />
+                                        Value="{StaticResource PrimaryText}" />
                                 <Setter Property="Foreground" Value="White" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="StepSurface"
                                         Property="Background"
-                                        Value="#941D34" />
+                                        Value="{StaticResource Accent}" />
                                 <Setter TargetName="StepSurface"
                                         Property="BorderBrush"
-                                        Value="#FFB8C4" />
+                                        Value="{StaticResource PrimaryText}" />
                                 <Setter Property="Foreground" Value="White" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -351,7 +351,7 @@
         <Border x:Name="CustomTitleBar"
                 Grid.Row="0"
                 Grid.ColumnSpan="2"
-                Background="#09090B"
+                Background="{StaticResource SidebarBackground}"
                 BorderBrush="{StaticResource Border}"
                 BorderThickness="0,0,0,1">
             <Grid>
@@ -519,10 +519,7 @@
                                                              Value="Visible">
                                                     <Setter Property="Fill" Value="{StaticResource SecondaryText}" />
                                                 </DataTrigger>
-                                                <DataTrigger Binding="{Binding Visibility, ElementName=DeviceSection}"
-                                                             Value="Visible">
-                                                    <Setter Property="Fill" Value="{StaticResource SecondaryText}" />
-                                                </DataTrigger>
+                                                
                                             </Style.Triggers>
                                         </Style>
                                     </Path.Style>
@@ -531,50 +528,7 @@
                             <TextBlock Text="Overview" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="DeviceControlNavButton"
-                            Style="{StaticResource NavButtonStyle}"
-                            Tag="DeviceSection"
-                            Click="NavigationButton_OnClick">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid Width="25" Height="20">
-                                <Path Width="17"
-                                      Height="17"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Center"
-                                      Data="{StaticResource IconSpeed}"
-                                      Stroke="{StaticResource SecondaryText}"
-                                      StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round"
-                                      StrokeEndLineCap="Round"
-                                      Stretch="Uniform">
-                                    <Path.Style>
-                                        <Style TargetType="Path">
-                                            <Setter Property="Stroke" Value="{StaticResource SecondaryText}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Visibility, ElementName=DeviceSection}"
-                                                             Value="Visible">
-                                                    <Setter Property="Stroke" Value="{StaticResource Accent}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Path.Style>
-                                </Path>
-                            </Grid>
-                            <TextBlock Text="Device control">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Visibility, ElementName=DeviceSection}"
-                                                         Value="Visible">
-                                                <Setter Property="Foreground" Value="{StaticResource Accent}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </Button>
+                    
                     <Button x:Name="ActivityNavButton"
                             Style="{StaticResource NavButtonStyle}"
                             Tag="WebsiteActivitySection"
@@ -678,7 +632,7 @@
                       Grid.Column="1"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="30,26,30,20">
+            <StackPanel Margin="18,14,18,12">
                 <Grid x:Name="OverviewSection">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -691,7 +645,7 @@
                                    FontWeight="SemiBold" />
                         <TextBlock Margin="0,3,0,0"
                                    Text="Network overview"
-                                   FontSize="27"
+                                   FontSize="24"
                                    FontWeight="Bold" />
                         <TextBlock Margin="0,5,0,0"
                                    Text="Monitor and control devices on your local network"
@@ -721,13 +675,13 @@
                 </Grid>
 
                 <Border x:Name="AdapterStrip"
-                        Margin="0,24,12,18"
-                        Padding="22"
+                        Margin="0,12,0,10"
+                        Padding="14"
                         Style="{StaticResource CardBorderStyle}">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.8*" MinWidth="280" />
-                            <ColumnDefinition Width="1*" MinWidth="210" />
+                            <ColumnDefinition Width="1.8*" MinWidth="220" />
+                            <ColumnDefinition Width="1*" MinWidth="150" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel>
@@ -736,8 +690,8 @@
                                        FontSize="10"
                                        FontWeight="SemiBold" />
                             <ComboBox x:Name="AdapterSelector"
-                                      Margin="0,8,22,0"
-                                      MinWidth="250"
+                                      Margin="0,6,12,0"
+                                      MinWidth="200"
                                       SelectionChanged="AdapterSelector_OnSelectionChanged">
                                 <ComboBox.ItemTemplate>
                                     <DataTemplate>
@@ -957,8 +911,322 @@
                     </Border>
                 </controls:ResponsiveUniformGrid>
 
-                <Border x:Name="ActivitySection"
-                        Margin="0,6,12,18"
+                                <Border x:Name="DeviceSection"
+                        Margin="0,0,0,12"
+                        Style="{StaticResource CardBorderStyle}"
+                        ClipToBounds="True"
+                        >
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Margin="14,11,14,9">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="CONNECTED DEVICES"
+                                           Foreground="{StaticResource Accent}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Margin="0,4,0,0"
+                                           Text="Devices &amp; speed limits"
+                                           FontSize="18"
+                                           FontWeight="Bold" />
+                                <TextBlock Margin="0,5,0,0"
+                                           Text="Set download and upload limits individually. 0 = unlimited."
+                                           Foreground="{StaticResource SecondaryText}"
+                                           TextWrapping="Wrap"
+                                           FontSize="12" />
+                            </StackPanel>
+                            <TextBlock x:Name="DeviceCountText"
+                                       Grid.Column="1"
+                                       VerticalAlignment="Center"
+                                       Text="0 devices"
+                                       Foreground="{StaticResource SecondaryText}" />
+                        </Grid>
+                        <Separator Grid.Row="1" Background="{StaticResource Border}" />
+
+                        <Grid Grid.Row="2">
+                            <DataGrid x:Name="DeviceGrid"
+                                      Height="252"
+                                      RowHeight="62"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                      ItemsSource="{Binding Devices}"
+                                      AutoGenerateColumns="False"
+                                      AlternationCount="2"
+                                      CanUserSortColumns="False"
+                                      IsReadOnly="False">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="DEVICE" Width="2*" MinWidth="210">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="14,0,10,0" VerticalAlignment="Center">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="36" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="30"
+                                                            Height="30"
+                                                            HorizontalAlignment="Left"
+                                                            CornerRadius="8"
+                                                            Background="{StaticResource AccentDark}">
+                                                        <Path Width="16"
+                                                              Height="16"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center"
+                                                              Data="{Binding DeviceIconGeometry}"
+                                                              Stroke="{StaticResource Accent}"
+                                                              StrokeThickness="1.7"
+                                                              StrokeStartLineCap="Round"
+                                                              StrokeEndLineCap="Round"
+                                                              StrokeLineJoin="Round"
+                                                              Stretch="Uniform" />
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBox x:Name="DeviceNameEditor"
+                                                                 Height="18"
+                                                                 MinHeight="18"
+                                                                 Margin="0"
+                                                                 Padding="0"
+                                                                 Background="Transparent"
+                                                                 BorderThickness="0"
+                                                                 CaretBrush="{StaticResource Accent}"
+                                                                 FocusVisualStyle="{x:Null}"
+                                                                 FontWeight="SemiBold"
+                                                                 Foreground="{StaticResource PrimaryText}"
+                                                                 IsEnabled="{Binding CanControl}"
+                                                                 VerticalContentAlignment="Center"
+                                                                 Text="{Binding EditableName, UpdateSourceTrigger=PropertyChanged, Delay=350}"
+                                                                 ToolTip="Click to rename this device"
+                                                                 LostFocus="DeviceNameEditor_OnLostFocus" />
+                                                        <StackPanel x:Name="DeviceMetadata"
+                                                                    Margin="0"
+                                                                    Orientation="Horizontal">
+                                                            <TextBlock x:Name="DeviceMacAddress"
+                                                                       Text="{Binding MacAddress}"
+                                                                       Foreground="{StaticResource SecondaryText}"
+                                                                       FontSize="9" />
+                                                            <TextBlock Margin="8,0,0,0"
+                                                                       Text="{Binding ProtectedReason}"
+                                                                       Foreground="{StaticResource Accent}"
+                                                                       FontSize="9" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="IP ADDRESS"
+                                                        Width="1*"
+                                                        MinWidth="112"
+                                                        IsReadOnly="True"
+                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
+                                                        Binding="{Binding IpAddress}" />
+                                    <DataGridTextColumn Header="DOWNLOAD"
+                                                        Width="0.9*"
+                                                        MinWidth="95"
+                                                        IsReadOnly="True"
+                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
+                                                        Binding="{Binding DownloadRate}" />
+                                    <DataGridTextColumn Header="UPLOAD"
+                                                        Width="0.9*"
+                                                        MinWidth="95"
+                                                        IsReadOnly="True"
+                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
+                                                        Binding="{Binding UploadRate}" />
+                                    <DataGridTemplateColumn Header="DOWNLOAD LIMIT" Width="1.6*" MinWidth="190">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="14,0,8,0"
+                                                        VerticalAlignment="Center"
+                                                        IsEnabled="{Binding CanControl}"
+                                                        Style="{StaticResource LimitEditorBorderStyle}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="1" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="32" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox x:Name="LimitEditor"
+                                                                 Style="{StaticResource CompactLimitTextBoxStyle}"
+                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
+                                                                 Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                        <Border Grid.Column="1"
+                                                                Margin="0,7"
+                                                                Background="{StaticResource Border}" />
+                                                        <TextBlock x:Name="LimitUnitText"
+                                                                   Grid.Column="2"
+                                                                   Margin="5,0,5,0"
+                                                                   VerticalAlignment="Center"
+                                                                   Text="{Binding DownloadLimitUnit}"
+                                                                   Foreground="{StaticResource SecondaryText}"
+                                                                   FontSize="10" />
+                                                        <Border x:Name="LimitStepperSurface"
+                                                                Grid.Column="3"
+                                                                Width="30"
+                                                                Margin="0,2,2,2"
+                                                                VerticalAlignment="Stretch"
+                                                                CornerRadius="5"
+                                                                Background="{StaticResource AccentDark}"
+                                                                BorderBrush="{StaticResource Accent}"
+                                                                BorderThickness="1.5">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <RepeatButton x:Name="LimitStepUpButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="DownloadUp"
+                                                                              ToolTip="Increase speed (adaptive step)"
+                                                                              Content="M1,5 L5,1 L9,5"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                                <RepeatButton x:Name="LimitStepDownButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="DownloadDown"
+                                                                              ToolTip="Decrease speed (adaptive step)"
+                                                                              Content="M1,1 L5,5 L9,1"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="UPLOAD LIMIT" Width="1.6*" MinWidth="190">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="14,0,8,0"
+                                                        VerticalAlignment="Center"
+                                                        IsEnabled="{Binding CanControl}"
+                                                        Style="{StaticResource LimitEditorBorderStyle}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="1" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="32" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox x:Name="LimitEditor"
+                                                                 Style="{StaticResource CompactLimitTextBoxStyle}"
+                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
+                                                                 Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                        <Border Grid.Column="1"
+                                                                Margin="0,7"
+                                                                Background="{StaticResource Border}" />
+                                                        <TextBlock x:Name="LimitUnitText"
+                                                                   Grid.Column="2"
+                                                                   Margin="5,0,5,0"
+                                                                   VerticalAlignment="Center"
+                                                                   Text="{Binding UploadLimitUnit}"
+                                                                   Foreground="{StaticResource SecondaryText}"
+                                                                   FontSize="10" />
+                                                        <Border x:Name="LimitStepperSurface"
+                                                                Grid.Column="3"
+                                                                Width="30"
+                                                                Margin="0,2,2,2"
+                                                                VerticalAlignment="Stretch"
+                                                                CornerRadius="5"
+                                                                Background="{StaticResource AccentDark}"
+                                                                BorderBrush="{StaticResource Accent}"
+                                                                BorderThickness="1.5">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <RepeatButton x:Name="LimitStepUpButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="UploadUp"
+                                                                              ToolTip="Increase speed (adaptive step)"
+                                                                              Content="M1,5 L5,1 L9,5"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                                <RepeatButton x:Name="LimitStepDownButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="UploadDown"
+                                                                              ToolTip="Decrease speed (adaptive step)"
+                                                                              Content="M1,1 L5,5 L9,1"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="INTERNET" Width="1.1*" MinWidth="130">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Margin="14,0,0,0"
+                                                          HorizontalAlignment="Left"
+                                                          VerticalAlignment="Center"
+                                                          Style="{StaticResource SwitchCheckBoxStyle}"
+                                                          Content="Paused"
+                                                          IsEnabled="{Binding CanControl}"
+                                                          IsChecked="{Binding PauseInternet, UpdateSourceTrigger=PropertyChanged}"
+                                                          ToolTip="Pause stops forwarding traffic for this device" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <StackPanel x:Name="EmptyState"
+                                        Margin="0,18,0,18"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <Border Width="46"
+                                        Height="46"
+                                        HorizontalAlignment="Center"
+                                        CornerRadius="13"
+                                        Background="{StaticResource SurfaceRaised}">
+                                    <Path Width="22"
+                                          Height="22"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Data="{StaticResource IconDevice}"
+                                          Stroke="{StaticResource Accent}"
+                                          StrokeThickness="1.6"
+                                          StrokeLineJoin="Round"
+                                          Stretch="Uniform" />
+                                </Border>
+                                <TextBlock Margin="0,12,0,0"
+                                           Text="No devices observed yet"
+                                           HorizontalAlignment="Center"
+                                           FontSize="16"
+                                           FontWeight="SemiBold" />
+                                <TextBlock Margin="0,5,0,0"
+                                           Text="Choose an adapter and start control to observe this LAN."
+                                           Foreground="{StaticResource SecondaryText}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Grid.Row="3"
+                                Padding="12,8"
+                                Background="{StaticResource InputBackground}"
+                                BorderBrush="{StaticResource Border}"
+                                BorderThickness="0,1,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="DetailStatusText"
+                                           Text="Ready. No router login is required."
+                                           Foreground="{StaticResource SecondaryText}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock x:Name="UptimeText"
+                                           Grid.Column="1"
+                                           Margin="16,0,0,0"
+                                           Text="Idle"
+                                           Foreground="{StaticResource SecondaryText}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+<Border x:Name="ActivitySection"
+                        Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -967,7 +1235,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="20,18,20,12">
+                        <Grid Margin="14,11,14,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1000,10 +1268,10 @@
                         <Separator Grid.Row="1" Background="{StaticResource Border}" />
                         <controls:LiveTrafficChart x:Name="TrafficChart"
                                                    Grid.Row="2"
-                                                   Height="238"
-                                                   Margin="20,10,20,14" />
+                                                   Height="138"
+                                                   Margin="14,6,14,8" />
                         <Border Grid.Row="3"
-                                Padding="20,12"
+                                Padding="12,8"
                                 Background="{StaticResource InputBackground}"
                                 BorderBrush="{StaticResource Border}"
                                 BorderThickness="0,1,0,0">
@@ -1141,7 +1409,7 @@
                                                               EnableRowVirtualization="True"
                                                               GridLinesVisibility="None"
                                                               AlternationCount="2"
-                                                              Background="#0A090B"
+                                                              Background="{StaticResource SidebarBackground}"
                                                               BorderBrush="{StaticResource Border}"
                                                               BorderThickness="1"
                                                               HorizontalScrollBarVisibility="Disabled"
@@ -1161,7 +1429,7 @@
                                                             <Style TargetType="DataGridColumnHeader"
                                                                    BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
                                                                 <Setter Property="Padding" Value="16,0" />
-                                                                <Setter Property="Background" Value="#0A090B" />
+                                                                <Setter Property="Background" Value="{StaticResource SidebarBackground}" />
                                                                 <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
                                                                 <Setter Property="FontSize" Value="10" />
                                                                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -1179,14 +1447,14 @@
                                                         </DataGrid.CellStyle>
                                                         <DataGrid.RowStyle>
                                                             <Style TargetType="DataGridRow">
-                                                                <Setter Property="Background" Value="#0D0C0E" />
+                                                                <Setter Property="Background" Value="{StaticResource Surface}" />
                                                                 <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
                                                                 <Setter Property="BorderBrush" Value="{StaticResource Border}" />
                                                                 <Setter Property="BorderThickness" Value="0,0,0,1" />
                                                                 <Setter Property="SnapsToDevicePixels" Value="True" />
                                                                 <Style.Triggers>
                                                                     <Trigger Property="AlternationIndex" Value="1">
-                                                                        <Setter Property="Background" Value="#110E11" />
+                                                                        <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
                                                                     </Trigger>
                                                                     <Trigger Property="IsMouseOver" Value="True">
                                                                         <Setter Property="Background" Value="{StaticResource SurfaceHover}" />
@@ -1213,7 +1481,7 @@
                                                                                     VerticalAlignment="Center"
                                                                                     CornerRadius="7"
                                                                                     Background="{StaticResource AccentDark}"
-                                                                                    BorderBrush="#522029"
+                                                                                    BorderBrush="{StaticResource AccentDark}"
                                                                                     BorderThickness="1">
                                                                                 <Path Width="13"
                                                                                       Height="13"
@@ -1399,8 +1667,8 @@
                                 Margin="20,18,20,0"
                                 Padding="16"
                                 CornerRadius="9"
-                                Background="#160B0E"
-                                BorderBrush="#522029"
+                                Background="{StaticResource AccentDark}"
+                                BorderBrush="{StaticResource AccentDark}"
                                 BorderThickness="1">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -1525,8 +1793,8 @@
                                         <DataTemplate>
                                             <Border Margin="0,0,0,10"
                                                     CornerRadius="9"
-                                                    Background="#0D0C0E"
-                                                    BorderBrush="#522029"
+                                                    Background="{StaticResource Surface}"
+                                                    BorderBrush="{StaticResource AccentDark}"
                                                     BorderThickness="1"
                                                     ClipToBounds="True">
                                                 <Expander Style="{StaticResource ActivityExpanderStyle}"
@@ -1586,7 +1854,7 @@
                                                     </Expander.Header>
                                                     <Border Margin="12,0,12,12"
                                                             Padding="14,12"
-                                                            Background="#0A090B"
+                                                            Background="{StaticResource SidebarBackground}"
                                                             BorderBrush="{StaticResource Border}"
                                                             BorderThickness="1,1,1,1"
                                                             CornerRadius="8">
@@ -1640,7 +1908,7 @@
                                         <Border Margin="0,0,0,10"
                                                 Padding="16,13"
                                                 CornerRadius="9"
-                                                Background="#0D0C0E"
+                                                Background="{StaticResource Surface}"
                                                 BorderBrush="{StaticResource Border}"
                                                 BorderThickness="1">
                                             <Grid>
@@ -2018,8 +2286,8 @@
                                                                                     Margin="0,0,2,0"
                                                                                     VerticalAlignment="Stretch"
                                                                                     CornerRadius="5"
-                                                                                    Background="#35151F"
-                                                                                    BorderBrush="#A84255"
+                                                                                    Background="{StaticResource AccentDark}"
+                                                                                    BorderBrush="{StaticResource Accent}"
                                                                                     BorderThickness="1.5">
                                                                                 <StackPanel VerticalAlignment="Center">
                                                                                     <RepeatButton x:Name="QuotaStepUpButton"
@@ -2084,8 +2352,8 @@
                                                                     Margin="0,0,2,0"
                                                                     VerticalAlignment="Stretch"
                                                                     CornerRadius="5"
-                                                                    Background="#35151F"
-                                                                    BorderBrush="#A84255"
+                                                                    Background="{StaticResource AccentDark}"
+                                                                    BorderBrush="{StaticResource Accent}"
                                                                     BorderThickness="1.5">
                                                                 <StackPanel VerticalAlignment="Center">
                                                                     <RepeatButton x:Name="QuotaSpeedStepUpButton"
@@ -2126,319 +2394,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="DeviceSection"
-                        Margin="0,0,12,0"
-                        Style="{StaticResource CardBorderStyle}"
-                        ClipToBounds="True"
-                        Visibility="Collapsed">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid Margin="20,18,20,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="DEVICE CONTROL"
-                                           Foreground="{StaticResource Accent}"
-                                           FontSize="10"
-                                           FontWeight="SemiBold" />
-                                <TextBlock Margin="0,4,0,0"
-                                           Text="Per-device speed limits"
-                                           FontSize="22"
-                                           FontWeight="Bold" />
-                                <TextBlock Margin="0,5,0,0"
-                                           Text="Set separate download and upload limits for each device. Enter 0 for unlimited."
-                                           Foreground="{StaticResource SecondaryText}"
-                                           TextWrapping="Wrap"
-                                           FontSize="12" />
-                            </StackPanel>
-                            <TextBlock x:Name="DeviceCountText"
-                                       Grid.Column="1"
-                                       VerticalAlignment="Center"
-                                       Text="0 devices"
-                                       Foreground="{StaticResource SecondaryText}" />
-                        </Grid>
-                        <Separator Grid.Row="1" Background="{StaticResource Border}" />
-
-                        <Grid Grid.Row="2">
-                            <DataGrid x:Name="DeviceGrid"
-                                      MinHeight="300"
-                                      RowHeight="76"
-                                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                      ItemsSource="{Binding Devices}"
-                                      AutoGenerateColumns="False"
-                                      AlternationCount="2"
-                                      CanUserSortColumns="False"
-                                      IsReadOnly="False">
-                                <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="DEVICE" Width="2*" MinWidth="210">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="14,0,10,0" VerticalAlignment="Center">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="36" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Width="30"
-                                                            Height="30"
-                                                            HorizontalAlignment="Left"
-                                                            CornerRadius="8"
-                                                            Background="{StaticResource AccentDark}">
-                                                        <Path Width="16"
-                                                              Height="16"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Data="{Binding DeviceIconGeometry}"
-                                                              Stroke="{StaticResource Accent}"
-                                                              StrokeThickness="1.7"
-                                                              StrokeStartLineCap="Round"
-                                                              StrokeEndLineCap="Round"
-                                                              StrokeLineJoin="Round"
-                                                              Stretch="Uniform" />
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <TextBox x:Name="DeviceNameEditor"
-                                                                 Height="18"
-                                                                 MinHeight="18"
-                                                                 Margin="0"
-                                                                 Padding="0"
-                                                                 Background="Transparent"
-                                                                 BorderThickness="0"
-                                                                 CaretBrush="{StaticResource Accent}"
-                                                                 FocusVisualStyle="{x:Null}"
-                                                                 FontWeight="SemiBold"
-                                                                 Foreground="{StaticResource PrimaryText}"
-                                                                 IsEnabled="{Binding CanControl}"
-                                                                 VerticalContentAlignment="Center"
-                                                                 Text="{Binding EditableName, UpdateSourceTrigger=PropertyChanged, Delay=350}"
-                                                                 ToolTip="Click to rename this device"
-                                                                 LostFocus="DeviceNameEditor_OnLostFocus" />
-                                                        <StackPanel x:Name="DeviceMetadata"
-                                                                    Margin="0"
-                                                                    Orientation="Horizontal">
-                                                            <TextBlock x:Name="DeviceMacAddress"
-                                                                       Text="{Binding MacAddress}"
-                                                                       Foreground="{StaticResource SecondaryText}"
-                                                                       FontSize="9" />
-                                                            <TextBlock Margin="8,0,0,0"
-                                                                       Text="{Binding ProtectedReason}"
-                                                                       Foreground="{StaticResource Accent}"
-                                                                       FontSize="9" />
-                                                        </StackPanel>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="IP ADDRESS"
-                                                        Width="1*"
-                                                        MinWidth="112"
-                                                        IsReadOnly="True"
-                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
-                                                        Binding="{Binding IpAddress}" />
-                                    <DataGridTextColumn Header="DOWNLOAD"
-                                                        Width="0.9*"
-                                                        MinWidth="95"
-                                                        IsReadOnly="True"
-                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
-                                                        Binding="{Binding DownloadRate}" />
-                                    <DataGridTextColumn Header="UPLOAD"
-                                                        Width="0.9*"
-                                                        MinWidth="95"
-                                                        IsReadOnly="True"
-                                                        ElementStyle="{StaticResource CenteredGridTextStyle}"
-                                                        Binding="{Binding UploadRate}" />
-                                    <DataGridTemplateColumn Header="DOWNLOAD LIMIT" Width="1.6*" MinWidth="190">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Margin="14,0,8,0"
-                                                        VerticalAlignment="Center"
-                                                        IsEnabled="{Binding CanControl}"
-                                                        Style="{StaticResource LimitEditorBorderStyle}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="1" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="32" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBox x:Name="LimitEditor"
-                                                                 Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
-                                                                 Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
-                                                        <Border Grid.Column="1"
-                                                                Margin="0,7"
-                                                                Background="{StaticResource Border}" />
-                                                        <TextBlock x:Name="LimitUnitText"
-                                                                   Grid.Column="2"
-                                                                   Margin="5,0,5,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Text="{Binding DownloadLimitUnit}"
-                                                                   Foreground="{StaticResource SecondaryText}"
-                                                                   FontSize="10" />
-                                                        <Border x:Name="LimitStepperSurface"
-                                                                Grid.Column="3"
-                                                                Width="30"
-                                                                Margin="0,2,2,2"
-                                                                VerticalAlignment="Stretch"
-                                                                CornerRadius="5"
-                                                                Background="#35151F"
-                                                                BorderBrush="#A84255"
-                                                                BorderThickness="1.5">
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <RepeatButton x:Name="LimitStepUpButton"
-                                                                              Style="{StaticResource LimitStepButtonStyle}"
-                                                                              Tag="DownloadUp"
-                                                                              ToolTip="Increase speed (adaptive step)"
-                                                                              Content="M1,5 L5,1 L9,5"
-                                                                              Click="LimitStepButton_OnClick" />
-                                                                <RepeatButton x:Name="LimitStepDownButton"
-                                                                              Style="{StaticResource LimitStepButtonStyle}"
-                                                                              Tag="DownloadDown"
-                                                                              ToolTip="Decrease speed (adaptive step)"
-                                                                              Content="M1,1 L5,5 L9,1"
-                                                                              Click="LimitStepButton_OnClick" />
-                                                            </StackPanel>
-                                                        </Border>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="UPLOAD LIMIT" Width="1.6*" MinWidth="190">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Margin="14,0,8,0"
-                                                        VerticalAlignment="Center"
-                                                        IsEnabled="{Binding CanControl}"
-                                                        Style="{StaticResource LimitEditorBorderStyle}">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="1" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="32" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBox x:Name="LimitEditor"
-                                                                 Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
-                                                                 Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
-                                                        <Border Grid.Column="1"
-                                                                Margin="0,7"
-                                                                Background="{StaticResource Border}" />
-                                                        <TextBlock x:Name="LimitUnitText"
-                                                                   Grid.Column="2"
-                                                                   Margin="5,0,5,0"
-                                                                   VerticalAlignment="Center"
-                                                                   Text="{Binding UploadLimitUnit}"
-                                                                   Foreground="{StaticResource SecondaryText}"
-                                                                   FontSize="10" />
-                                                        <Border x:Name="LimitStepperSurface"
-                                                                Grid.Column="3"
-                                                                Width="30"
-                                                                Margin="0,2,2,2"
-                                                                VerticalAlignment="Stretch"
-                                                                CornerRadius="5"
-                                                                Background="#35151F"
-                                                                BorderBrush="#A84255"
-                                                                BorderThickness="1.5">
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <RepeatButton x:Name="LimitStepUpButton"
-                                                                              Style="{StaticResource LimitStepButtonStyle}"
-                                                                              Tag="UploadUp"
-                                                                              ToolTip="Increase speed (adaptive step)"
-                                                                              Content="M1,5 L5,1 L9,5"
-                                                                              Click="LimitStepButton_OnClick" />
-                                                                <RepeatButton x:Name="LimitStepDownButton"
-                                                                              Style="{StaticResource LimitStepButtonStyle}"
-                                                                              Tag="UploadDown"
-                                                                              ToolTip="Decrease speed (adaptive step)"
-                                                                              Content="M1,1 L5,5 L9,1"
-                                                                              Click="LimitStepButton_OnClick" />
-                                                            </StackPanel>
-                                                        </Border>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="INTERNET" Width="1.1*" MinWidth="130">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <CheckBox Margin="14,0,0,0"
-                                                          HorizontalAlignment="Left"
-                                                          VerticalAlignment="Center"
-                                                          Style="{StaticResource SwitchCheckBoxStyle}"
-                                                          Content="Paused"
-                                                          IsEnabled="{Binding CanControl}"
-                                                          IsChecked="{Binding PauseInternet, UpdateSourceTrigger=PropertyChanged}"
-                                                          ToolTip="Pause stops forwarding traffic for this device" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-
-                            <StackPanel x:Name="EmptyState"
-                                        Margin="0,70,0,70"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center">
-                                <Border Width="46"
-                                        Height="46"
-                                        HorizontalAlignment="Center"
-                                        CornerRadius="13"
-                                        Background="{StaticResource SurfaceRaised}">
-                                    <Path Width="22"
-                                          Height="22"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"
-                                          Data="{StaticResource IconDevice}"
-                                          Stroke="{StaticResource Accent}"
-                                          StrokeThickness="1.6"
-                                          StrokeLineJoin="Round"
-                                          Stretch="Uniform" />
-                                </Border>
-                                <TextBlock Margin="0,12,0,0"
-                                           Text="No devices observed yet"
-                                           HorizontalAlignment="Center"
-                                           FontSize="16"
-                                           FontWeight="SemiBold" />
-                                <TextBlock Margin="0,5,0,0"
-                                           Text="Choose an adapter and start control to observe this LAN."
-                                           Foreground="{StaticResource SecondaryText}" />
-                            </StackPanel>
-                        </Grid>
-
-                        <Border Grid.Row="3"
-                                Padding="16,12"
-                                Background="{StaticResource InputBackground}"
-                                BorderBrush="{StaticResource Border}"
-                                BorderThickness="0,1,0,0">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="DetailStatusText"
-                                           Text="Ready. No router login is required."
-                                           Foreground="{StaticResource SecondaryText}"
-                                           TextWrapping="Wrap" />
-                                <TextBlock x:Name="UptimeText"
-                                           Grid.Column="1"
-                                           Margin="16,0,0,0"
-                                           Text="Idle"
-                                           Foreground="{StaticResource SecondaryText}" />
-                            </Grid>
-                        </Border>
-                    </Grid>
-                </Border>
+                
             </StackPanel>
         </ScrollViewer>
     </Grid>
