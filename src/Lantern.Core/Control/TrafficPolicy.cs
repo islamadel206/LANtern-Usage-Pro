@@ -20,11 +20,26 @@ public sealed class TrafficPolicy
     private readonly ConcurrentDictionary<string, QuotaThrottle> quotaThrottles =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<double>? clockSeconds;
+    private int trackAllDeviceUsage = 1;
 
-    public TrafficPolicy(Func<double>? clockSeconds = null, UsageTracker? usage = null)
+    public TrafficPolicy(
+        Func<double>? clockSeconds = null,
+        UsageTracker? usage = null,
+        bool trackAllDeviceUsage = false)
     {
         this.clockSeconds = clockSeconds;
+        this.trackAllDeviceUsage = trackAllDeviceUsage ? 1 : 0;
         Usage = usage ?? new UsageTracker();
+    }
+
+    /// <summary>
+    /// When enabled, intercept every client so its traffic can be included in
+    /// usage totals. When disabled, only devices with active controls are intercepted.
+    /// </summary>
+    public bool TrackAllDeviceUsage
+    {
+        get => Volatile.Read(ref trackAllDeviceUsage) != 0;
+        set => Volatile.Write(ref trackAllDeviceUsage, value ? 1 : 0);
     }
 
     /// <summary>Per-device usage history and data quotas.</summary>
@@ -76,8 +91,36 @@ public sealed class TrafficPolicy
 
     public InterceptionTargets GetInterceptionTargets(string macAddress)
     {
-        _ = NormalizeMac(macAddress);
-        return InterceptionTargets.Client | InterceptionTargets.Gateway;
+        var key = NormalizeMac(macAddress);
+        const InterceptionTargets both = InterceptionTargets.Client | InterceptionTargets.Gateway;
+
+        if (TrackAllDeviceUsage)
+        {
+            return both;
+        }
+
+        // Only redirect directions that require enforcement. A download-only
+        // cap must not pull uploads through this computer, and vice versa.
+        // Pauses and combined data quotas need both directions.
+        var rule = GetRule(key);
+        if (rule.PauseInternet || Usage.GetQuota(key).HasLimit)
+        {
+            return both;
+        }
+
+        var targets = InterceptionTargets.None;
+        if (rule.UploadKiloBytesPerSecond > 0 ||
+            (blockedDomains.TryGetValue(key, out var domains) && domains.Length > 0))
+        {
+            targets |= InterceptionTargets.Client;
+        }
+
+        if (rule.DownloadKiloBytesPerSecond > 0)
+        {
+            targets |= InterceptionTargets.Gateway;
+        }
+
+        return targets;
     }
 
     public void RemoveRule(string macAddress) => rules.TryRemove(NormalizeMac(macAddress), out _);

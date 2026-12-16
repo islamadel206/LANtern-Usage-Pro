@@ -118,6 +118,8 @@ public sealed class DeviceViewModelTests
                         "DomainPresetRulesList",
                         "DomainRulesList",
                         "DomainRulesEmptyState",
+                        "TrackAllDeviceUsageCheckBox",
+                        "UsageTodayTotalLabel",
                         "ChartDeviceSummaryText",
                         "DeviceSection",
                         "DeviceSearchBox",
@@ -130,7 +132,10 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.4.3", sidebarVersion.Text);
+                    Assert.Equal("v0.4.4", sidebarVersion.Text);
+                    var wholeNetworkTracking = Assert.IsType<CheckBox>(
+                        window.FindName("TrackAllDeviceUsageCheckBox"));
+                    Assert.False(wholeNetworkTracking.IsChecked);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));

@@ -6,6 +6,12 @@ public sealed class AppSettings
 {
     public bool DisableUpdateChecks { get; set; }
 
+    /// <summary>
+    /// Routes all clients through the controller to collect whole-network usage.
+    /// Disabled by default so only devices with active rules or quotas are intercepted.
+    /// </summary>
+    public bool TrackAllDeviceUsage { get; set; }
+
     /// <summary>First day of the week for weekly usage and quotas (Egypt: Saturday).</summary>
     public DayOfWeek WeekStartsOn { get; set; } = DayOfWeek.Saturday;
 

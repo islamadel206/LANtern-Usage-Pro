@@ -50,6 +50,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private long forwardingQueueStartedAt;
     private readonly object forwardingQueueSync = new();
     private readonly ForwardingPacer forwardingPacer = new();
+    private readonly ConcurrentDictionary<string, KeyValuePair<IPAddress, PhysicalAddress>>
+        interceptedClients = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ForwardingSendFailureTracker forwardingSendFailures = new();
+    private readonly ConcurrentDictionary<string, byte> bypassedForwardingDevices =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -101,6 +106,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
         await NpfDriverService.EnsureAvailableAsync(cancellationToken);
         profile = adapter;
         clientMappings.BeginAdapter(adapter.Id);
+        interceptedClients.Clear();
+        forwardingSendFailures.Clear();
+        bypassedForwardingDevices.Clear();
         resolvedNameClaims.Reset(rejectedResolvedNames);
         resolvingNames.Clear();
         registry.BeginSession();
@@ -308,12 +316,12 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     activeProfile,
                     neighbor.Address,
                     cancellationToken);
-                SendArpPacket(
+                requestedRealMappings |= TrySendDiscoveryArpPacket(
                     EthernetFrameCodec.BuildArpRequest(
                         activeProfile.LocalMac,
                         activeProfile.LocalAddress,
-                        neighbor.Address));
-                requestedRealMappings = true;
+                        neighbor.Address),
+                    $"refresh mapping for {neighbor.Address}");
                 continue;
             }
 
@@ -353,13 +361,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
         // milliseconds without scanning the rest of the subnet.
         foreach (var hint in hints.Where(hint => hint.LastKnownIp is not null))
         {
-            SendArpPacket(
-                EthernetFrameCodec.BuildUnicastArpRequest(
-                    activeProfile.LocalMac,
-                    activeProfile.LocalAddress,
-                    hint.MacAddress,
-                    hint.LastKnownIp!));
-            probesSent++;
+            if (TrySendDiscoveryArpPacket(
+                    EthernetFrameCodec.BuildUnicastArpRequest(
+                        activeProfile.LocalMac,
+                        activeProfile.LocalAddress,
+                        hint.MacAddress,
+                        hint.LastKnownIp!),
+                    $"probe remembered device {hint.LastKnownIp}"))
+            {
+                probesSent++;
+            }
         }
 
         if (hints.Any(hint => hint.LastKnownIp is not null))
@@ -375,12 +386,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
             if (!address.Equals(activeProfile.GatewayAddress))
             {
                 // Keep ordinary broadcast discovery for wired clients.
-                SendArpPacket(
-                    EthernetFrameCodec.BuildArpRequest(
-                        activeProfile.LocalMac,
-                        activeProfile.LocalAddress,
-                        address));
-                probesSent++;
+                if (TrySendDiscoveryArpPacket(
+                        EthernetFrameCodec.BuildArpRequest(
+                            activeProfile.LocalMac,
+                            activeProfile.LocalAddress,
+                            address),
+                        $"broadcast discovery probe for {address}"))
+                {
+                    probesSent++;
+                }
 
                 // Some inexpensive access points suppress broadcast ARP from
                 // Ethernet to Wi-Fi. Addressing the request directly to a
@@ -395,13 +409,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         continue;
                     }
 
-                    SendArpPacket(
-                        EthernetFrameCodec.BuildUnicastArpRequest(
-                            activeProfile.LocalMac,
-                            activeProfile.LocalAddress,
-                            hint.MacAddress,
-                            address));
-                    probesSent++;
+                    if (TrySendDiscoveryArpPacket(
+                            EthernetFrameCodec.BuildUnicastArpRequest(
+                                activeProfile.LocalMac,
+                                activeProfile.LocalAddress,
+                                hint.MacAddress,
+                                address),
+                            $"unicast discovery probe for {address}"))
+                    {
+                        probesSent++;
+                    }
                 }
             }
 
@@ -486,31 +503,161 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
     }
 
-    public async Task ApplyRuleAsync(string macAddress, TrafficRule rule)
+    public Task ApplyRuleAsync(string macAddress, TrafficRule rule)
     {
-        var clients = clientMappings.Mappings;
-        var previousTargets = policy.GetInterceptionTargets(macAddress);
         var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
-        policy.SetRule(normalizedMac, rule.Normalize());
-        // Pending packets were scheduled with the previous cap. Drop only this
-        // device's stale queue so the new rule takes effect immediately.
-        forwardingPacer.ClearDevice(normalizedMac);
-        var currentTargets = policy.GetInterceptionTargets(macAddress);
-        if (controlling)
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetRule(normalizedMac, rule.Normalize()),
+            clearPendingFrames: true);
+    }
+
+    public Task ApplyQuotaAsync(string macAddress, Lantern.Core.Usage.QuotaRule rule)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetQuota(normalizedMac, rule));
+    }
+
+    public Task ApplyBlockedDomainsAsync(string macAddress, IEnumerable<string> domains)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        var snapshot = domains?.ToArray() ??
+            throw new ArgumentNullException(nameof(domains));
+        return ApplyDevicePolicyChangeAsync(
+            normalizedMac,
+            () => policy.SetBlockedDomains(normalizedMac, snapshot));
+    }
+
+    public async Task SetTrackAllDeviceUsageAsync(bool enabled)
+    {
+        // Include the current neighbor cache and every peer still tracked
+        // for ARP recovery, regardless of whether whole-network mode is enabled.
+        var clients = GetKnownClientMappings();
+        var previous = clients.ToDictionary(
+            pair => pair.Key,
+            pair => GetEffectiveInterceptionTargets(pair.Value.ToString()));
+        var previousSetting = policy.TrackAllDeviceUsage;
+        if (previousSetting == enabled)
+        {
+            return;
+        }
+
+        policy.TrackAllDeviceUsage = enabled;
+        if (!controlling)
+        {
+            return;
+        }
+
+        var appliedTransitions = new List<(
+            KeyValuePair<IPAddress, PhysicalAddress> Client,
+            InterceptionTargets Previous,
+            InterceptionTargets Current)>();
+        try
         {
             foreach (var client in clients)
             {
-                if (string.Equals(
-                        TrafficPolicy.NormalizeMac(client.Value.ToString()),
-                        normalizedMac,
-                        StringComparison.Ordinal))
+                var oldTargets = previous[client.Key];
+                var newTargets = GetEffectiveInterceptionTargets(client.Value.ToString());
+                if (oldTargets == newTargets)
+                {
+                    continue;
+                }
+
+                await ApplyInterceptionTransitionAsync(
+                    client,
+                    InterceptionTransition.Between(oldTargets, newTargets));
+                appliedTransitions.Add((client, oldTargets, newTargets));
+            }
+        }
+        catch (Exception failure)
+        {
+            policy.TrackAllDeviceUsage = previousSetting;
+            foreach (var applied in appliedTransitions.AsEnumerable().Reverse())
+            {
+                try
                 {
                     await ApplyInterceptionTransitionAsync(
-                        client,
-                        InterceptionTransition.Between(previousTargets, currentTargets));
-                    break;
+                        applied.Client,
+                        InterceptionTransition.Between(applied.Current, applied.Previous));
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Could not roll back a whole-network interception transition",
+                        exception);
                 }
             }
+
+            EngineDiagnostics.Write(
+                "Whole-network monitoring transition failed; previous mode was restored where possible",
+                failure);
+            RaiseStatus(
+                $"Could not change whole-network monitoring mode: {failure.Message}. " +
+                "The previous mode remains selected; the LAN control session is still running.");
+            throw new InvalidOperationException(
+                "Could not safely apply the requested whole-network monitoring mode.",
+                failure);
+        }
+    }
+
+    private KeyValuePair<IPAddress, PhysicalAddress>[] GetKnownClientMappings() =>
+        clientMappings.Mappings
+            .Concat(interceptedClients.Values)
+            .DistinctBy(pair => pair.Key)
+            .ToArray();
+
+    private async Task ApplyDevicePolicyChangeAsync(
+        string normalizedMac,
+        Action applyChange,
+        bool clearPendingFrames = false)
+    {
+        ArgumentNullException.ThrowIfNull(applyChange);
+        var clients = GetKnownClientMappings()
+            .Where(pair => string.Equals(
+                TrafficPolicy.NormalizeMac(pair.Value.ToString()),
+                normalizedMac,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var previousTargets = GetEffectiveInterceptionTargets(normalizedMac);
+        applyChange();
+        if (clearPendingFrames)
+        {
+            // Pending packets were scheduled with the previous cap. Drop only
+            // this device's stale queue so the new rule takes effect immediately.
+            forwardingPacer.ClearDevice(normalizedMac);
+        }
+
+        var currentTargets = GetEffectiveInterceptionTargets(normalizedMac);
+        if (!controlling || previousTargets == currentTargets)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var client in clients)
+            {
+                await ApplyInterceptionTransitionAsync(
+                    client,
+                    InterceptionTransition.Between(previousTargets, currentTargets));
+            }
+        }
+        catch (Exception exception)
+        {
+            // A single client's ARP transition must not tear down forwarding for
+            // every other managed device. Keep its recovery record for StopAsync.
+            EngineDiagnostics.Write(
+                "Device policy interception transition failed; keeping the control session alive",
+                new InvalidOperationException(
+                    $"Device {normalizedMac}; previous targets {previousTargets}; " +
+                    $"requested targets {currentTargets}.",
+                    exception));
+            RaiseStatus(
+                $"Could not safely update interception for device {normalizedMac}: " +
+                $"{exception.Message}. Other devices remain under control; this device stays in the recovery ledger.");
+            throw;
         }
     }
 
@@ -708,7 +855,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 return;
             }
 
-            SendForwardingPacket(result.Frame);
+            if (!TrySendForwardingPacket(deviceKey, result.Frame))
+            {
+                return;
+            }
+
             policy.Usage.Record(
                 deviceKey,
                 direction,
@@ -745,7 +896,11 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         return;
                     }
 
-                    SendForwardingPacket(bytes, isPaced: true);
+                    if (!TrySendForwardingPacket(deviceKey, bytes, isPaced: true))
+                    {
+                        return;
+                    }
+
                     policy.Usage.Record(
                         deviceKey,
                         direction,
@@ -1053,12 +1208,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         foreach (var client in clientMappings.Mappings)
         {
-            SendArpPacket(
+            _ = TrySendDiscoveryArpPacket(
                 EthernetFrameCodec.BuildUnicastArpRequest(
                     activeProfile.LocalMac,
                     activeProfile.LocalAddress,
                     client.Value,
-                    client.Key));
+                    client.Key),
+                $"refresh known client {client.Key}");
         }
     }
 
@@ -1094,28 +1250,73 @@ public sealed class PcapLanEngine : IAsyncDisposable
             RaiseStatus($"Forwarding queue could not be fully drained before restore: {exception.Message}");
         }
 
-        var clients = clientMappings.Mappings;
+        var clients = interceptedClients.Values.ToArray();
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
-        if (activeProfile is null || activeGatewayMac is null)
+        if (activeProfile is null || activeGatewayMac is null || clients.Length == 0)
         {
+            interceptedClients.Clear();
             return;
         }
 
-        for (var attempt = 0; attempt < 3; attempt++)
+        var pendingRestoration = new List<IPAddress>();
+        foreach (var pair in clients)
         {
-            foreach (var pair in clients)
+            var restored = false;
+            for (var attempt = 0; attempt < 3 && !restored; attempt++)
             {
-                SendRestoreFrames(pair, activeProfile, activeGatewayMac);
+                try
+                {
+                    SendRestoreFrames(pair, activeProfile, activeGatewayMac);
+                    restored = true;
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Corrective ARP restoration attempt failed",
+                        new InvalidOperationException(
+                            $"Device IP {pair.Key}; attempt {attempt + 1}/3.",
+                            exception));
+                    if (attempt < 2)
+                    {
+                        await Task.Delay(120);
+                    }
+                }
             }
 
-            await Task.Delay(120);
+            if (restored)
+            {
+                interceptedClients.TryRemove(pair.Key.ToString(), out _);
+            }
+            else
+            {
+                pendingRestoration.Add(pair.Key);
+            }
         }
+
+        if (pendingRestoration.Count > 0)
+        {
+            EngineDiagnostics.WriteMessage(
+                "Some corrective ARP mappings remain pending",
+                $"IP addresses: {string.Join(", ", pendingRestoration)}. " +
+                "Their entries remain in the recovery ledger.");
+            RaiseStatus(
+                $"Some devices did not accept corrective ARP frames yet: " +
+                $"{string.Join(", ", pendingRestoration)}. Restart the router or wait for ARP cache expiry if connectivity remains affected.");
+        }
+    }
+
+    private InterceptionTargets GetEffectiveInterceptionTargets(string macAddress)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        return bypassedForwardingDevices.ContainsKey(normalizedMac)
+            ? InterceptionTargets.None
+            : policy.GetInterceptionTargets(normalizedMac);
     }
 
     private void PoisonClient(KeyValuePair<IPAddress, PhysicalAddress> client)
     {
-        PoisonClient(client, policy.GetInterceptionTargets(client.Value.ToString()));
+        PoisonClient(client, GetEffectiveInterceptionTargets(client.Value.ToString()));
     }
 
     private void PoisonClient(
@@ -1124,32 +1325,74 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         var activeProfile = profile;
         var activeGatewayMac = gatewayMac;
-        if (!controlling || restoring || targets == InterceptionTargets.None ||
-            activeProfile is null || activeGatewayMac is null)
+        var interceptionKey = client.Key.ToString();
+        if (targets == InterceptionTargets.None)
+        {
+            // A periodic poison refresh must not forget a peer before a matching
+            // corrective ARP transition has actually been sent.
+            return;
+        }
+
+        if (!controlling || restoring || activeProfile is null || activeGatewayMac is null)
         {
             return;
         }
 
+        // Record the exact peers we redirected. Stop must never send corrective
+        // ARP announcements to unrelated devices that were not intercepted.
+        interceptedClients[interceptionKey] = client;
         var frames = ArpInterceptionFrames.BuildPoison(
             activeProfile.LocalMac,
             activeProfile.GatewayAddress,
             activeGatewayMac,
             client.Key,
             client.Value);
-        foreach (var frame in frames.Select(targets))
+        try
         {
-            SendArpPacket(frame);
-        }
+            foreach (var frame in frames.Select(targets))
+            {
+                SendArpPacket(frame);
+            }
 
-        var controllerFrames = ArpInterceptionFrames.BuildControllerProtection(
-            activeProfile.LocalMac,
-            activeProfile.LocalAddress,
-            activeGatewayMac,
-            activeProfile.GatewayAddress,
-            client.Value,
-            client.Key);
-        SendArpPacket(controllerFrames.ClientToController);
-        SendArpPacket(controllerFrames.GatewayToController);
+            var controllerFrames = ArpInterceptionFrames.BuildControllerProtection(
+                activeProfile.LocalMac,
+                activeProfile.LocalAddress,
+                activeGatewayMac,
+                activeProfile.GatewayAddress,
+                client.Value,
+                client.Key);
+            SendArpPacket(controllerFrames.ClientToController);
+            SendArpPacket(controllerFrames.GatewayToController);
+        }
+        catch (Exception exception) when (
+            controlling &&
+            !restoring &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            EngineDiagnostics.Write(
+                "ARP interception send failed for one device; restoring its normal path",
+                new InvalidOperationException(
+                    $"Device {TrafficPolicy.NormalizeMac(client.Value.ToString())}; " +
+                    $"IP {client.Key}; targets {targets}.",
+                    exception));
+            try
+            {
+                SendRestoreFrames(client, activeProfile, activeGatewayMac);
+                interceptedClients.TryRemove(interceptionKey, out _);
+            }
+            catch (Exception restoreException)
+            {
+                EngineDiagnostics.Write(
+                    "The device remains in the ARP recovery ledger after an interception-send failure",
+                    new InvalidOperationException(
+                        $"Device IP {client.Key}; ARP restoration will be retried during shutdown.",
+                        restoreException));
+            }
+
+            RaiseStatus(
+                $"Could not apply ARP control to device {client.Key}. Its normal path was restored where possible; other devices remain active.");
+        }
     }
 
     private async Task ApplyInterceptionTransitionAsync(
@@ -1177,11 +1420,22 @@ public sealed class PcapLanEngine : IAsyncDisposable
             }
 
             SendRestoreFrames(client, activeProfile, activeGatewayMac);
-            PoisonClient(client);
+            if (transition.Poison != InterceptionTargets.None)
+            {
+                PoisonClient(client, transition.Poison);
+            }
+
             if (attempt < 2)
             {
                 await Task.Delay(40);
             }
+        }
+
+        // Keep the peer in the restoration ledger until all corrective ARP
+        // announcements have been sent successfully.
+        if (transition.Poison == InterceptionTargets.None)
+        {
+            interceptedClients.TryRemove(client.Key.ToString(), out _);
         }
     }
 
@@ -1226,7 +1480,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
         if (request.TargetIp.Equals(activeProfile.GatewayAddress) &&
             clients.TryGetValue(request.SenderIp, out var requestingClient))
         {
-            if (!policy.GetInterceptionTargets(requestingClient.ToString())
+            if (!GetEffectiveInterceptionTargets(requestingClient.ToString())
                     .HasFlag(InterceptionTargets.Client))
             {
                 return;
@@ -1238,14 +1492,24 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 activeGatewayMac,
                 request.SenderIp,
                 requestingClient);
-            SendArpPacket(frames.ToClient);
+            try
+            {
+                SendArpPacket(frames.ToClient);
+            }
+            catch (Exception exception) when (
+                exception is not OutOfMemoryException &&
+                exception is not AccessViolationException)
+            {
+                EngineDiagnostics.Write("Could not answer one client ARP request", exception);
+            }
+
             return;
         }
 
         if (request.SenderIp.Equals(activeProfile.GatewayAddress) &&
             clients.TryGetValue(request.TargetIp, out var requestedClient))
         {
-            if (!policy.GetInterceptionTargets(requestedClient.ToString())
+            if (!GetEffectiveInterceptionTargets(requestedClient.ToString())
                     .HasFlag(InterceptionTargets.Gateway))
             {
                 return;
@@ -1257,7 +1521,34 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 activeGatewayMac,
                 request.TargetIp,
                 requestedClient);
-            SendArpPacket(frames.ToGateway);
+            try
+            {
+                SendArpPacket(frames.ToGateway);
+            }
+            catch (Exception exception) when (
+                exception is not OutOfMemoryException &&
+                exception is not AccessViolationException)
+            {
+                EngineDiagnostics.Write("Could not answer one gateway ARP request", exception);
+            }
+        }
+    }
+
+    private bool TrySendDiscoveryArpPacket(byte[] bytes, string purpose)
+    {
+        try
+        {
+            SendArpPacket(bytes);
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            EngineDiagnostics.Write(
+                "A non-critical ARP discovery send failed; continuing device discovery",
+                new InvalidOperationException(purpose, exception));
+            return false;
         }
     }
 
@@ -1268,6 +1559,130 @@ public sealed class PcapLanEngine : IAsyncDisposable
         lock (arpSendSync)
         {
             activeDevice.SendPacket(bytes);
+        }
+    }
+
+    private bool TrySendForwardingPacket(
+        string deviceMac,
+        byte[] bytes,
+        bool isPaced = false)
+    {
+        var normalizedMac = TrafficPolicy.NormalizeMac(deviceMac);
+        if (restoring || !controlling || bypassedForwardingDevices.ContainsKey(normalizedMac))
+        {
+            return false;
+        }
+
+        try
+        {
+            SendForwardingPacket(bytes, isPaced);
+            forwardingSendFailures.RecordSuccess(normalizedMac);
+            return true;
+        }
+        catch (Exception exception) when (
+            controlling &&
+            !restoring &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            Interlocked.Increment(ref droppedPacketCount);
+            var consecutiveFailures = forwardingSendFailures.RecordFailure(normalizedMac);
+            if (consecutiveFailures == 1 ||
+                consecutiveFailures == ForwardingSendFailureTracker.ClientBypassThreshold)
+            {
+                EngineDiagnostics.Write(
+                    "Forwarded packet injection failed; keeping the LAN control session alive",
+                    new InvalidOperationException(
+                        $"Device {normalizedMac}; consecutive send failures: {consecutiveFailures}.",
+                        exception));
+            }
+
+            if (consecutiveFailures >= ForwardingSendFailureTracker.ClientBypassThreshold &&
+                bypassedForwardingDevices.TryAdd(normalizedMac, 0))
+            {
+                forwardingPacer.ClearDevice(normalizedMac);
+                EngineDiagnostics.WriteMessage(
+                    "Repeated forwarding failures isolated to one device",
+                    $"Device {normalizedMac} was removed from interception after " +
+                    $"{consecutiveFailures} consecutive send failures. Its normal router path " +
+                    "is being restored; other managed devices remain active.");
+                _ = Task.Run(() => RestoreFailedClientAsync(normalizedMac));
+            }
+
+            return false;
+        }
+    }
+
+    private async Task RestoreFailedClientAsync(string normalizedMac)
+    {
+        var clients = interceptedClients.Values
+            .Where(pair => string.Equals(
+                TrafficPolicy.NormalizeMac(pair.Value.ToString()),
+                normalizedMac,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        var activeProfile = profile;
+        var activeGatewayMac = gatewayMac;
+        if (clients.Length == 0 || activeProfile is null || activeGatewayMac is null)
+        {
+            return;
+        }
+
+        var failedAddresses = new List<IPAddress>();
+        foreach (var client in clients)
+        {
+            var restored = false;
+            for (var attempt = 0; attempt < 3 && !restored; attempt++)
+            {
+                if (arpDevice is null)
+                {
+                    failedAddresses.Add(client.Key);
+                    break;
+                }
+
+                try
+                {
+                    SendRestoreFrames(client, activeProfile, activeGatewayMac);
+                    restored = true;
+                }
+                catch (Exception exception)
+                {
+                    EngineDiagnostics.Write(
+                        "Could not restore one IP mapping for an isolated device",
+                        new InvalidOperationException(
+                            $"Device {normalizedMac}; IP {client.Key}; attempt {attempt + 1}/3.",
+                            exception));
+                    if (attempt < 2)
+                    {
+                        await Task.Delay(80);
+                    }
+                }
+            }
+
+            if (restored)
+            {
+                interceptedClients.TryRemove(client.Key.ToString(), out _);
+            }
+            else
+            {
+                failedAddresses.Add(client.Key);
+            }
+        }
+
+        if (failedAddresses.Count == 0)
+        {
+            RaiseStatus(
+                $"Forwarding to device {normalizedMac} repeatedly failed. Its normal router path " +
+                "was restored; other managed devices remain active.");
+        }
+        else
+        {
+            EngineDiagnostics.WriteMessage(
+                "Some isolated-device ARP mappings remain pending restoration",
+                $"Device {normalizedMac}; IPs: {string.Join(", ", failedAddresses)}.");
+            RaiseStatus(
+                $"Device {normalizedMac} was isolated after repeated forwarding failures, but " +
+                $"some ARP mappings still need restoration: {string.Join(", ", failedAddresses)}.");
         }
     }
 
@@ -1333,6 +1748,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     if (!queue.Add(frame))
                     {
                         FlushForwardingQueueCore();
+                        if (nativeSendQueueDisabled)
+                        {
+                            SendFramesIndividually(
+                                activeDevice,
+                                bytes.Length,
+                                frames.Skip(index).ToArray());
+                            return;
+                        }
+
                         queue = forwardingSendQueue ??=
                             new SendQueue(ForwardingBatchPolicy.QueueCapacityBytes);
                         if (!queue.Add(frame))
@@ -1342,11 +1766,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         }
                     }
                 }
-                catch (NullReferenceException exception)
+                catch (Exception exception) when (
+                    exception is not OutOfMemoryException &&
+                    exception is not AccessViolationException)
                 {
                     nativeSendQueueDisabled = true;
                     EngineDiagnostics.Write(
-                        "SharpPcap SendQueue.Add failed; switching this session to direct packet injection",
+                        "Npcap SendQueue.Add failed; disabling native batching for this session",
                         new InvalidOperationException(
                             $"Native queue Add failed at segment {index + 1}/{frames.Count}; " +
                             $"queue-null: {queue is null}; frame-null: {frame is null}; " +
@@ -1354,8 +1780,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
                             $"buffered-bytes: {queue?.CurrentLength ?? 0}.",
                             exception));
 
-                    // Preserve any earlier successfully queued frames before
-                    // disabling native batching for the rest of this session.
+                    // Preserve previously queued frames when possible, then send the
+                    // current and remaining frames directly. A failed native queue must
+                    // not terminate the whole control session.
                     try
                     {
                         FlushForwardingQueueCore();
@@ -1363,7 +1790,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     catch (Exception flushException)
                     {
                         EngineDiagnostics.Write(
-                            "Could not flush the native send queue before switching to direct injection",
+                            "Could not drain the native send queue before switching to direct injection",
                             flushException);
                     }
 
@@ -1473,9 +1900,26 @@ public sealed class PcapLanEngine : IAsyncDisposable
             if (sentLength != expectedLength)
             {
                 throw new InvalidOperationException(
-                    $"Npcap forwarded {sentLength} of {expectedLength} queued bytes. " +
-                    "The forwarding loop is stopping to restore the network.");
+                    $"Npcap forwarded {sentLength} of {expectedLength} queued bytes.");
             }
+        }
+        catch (Exception exception) when (
+            !restoring &&
+            controlling &&
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            // A native batch may be partially transmitted, so never replay it.
+            // Disable batching and keep the session alive; future packets use
+            // individual injection, where failures can be isolated per device.
+            nativeSendQueueDisabled = true;
+            Interlocked.Increment(ref droppedPacketCount);
+            EngineDiagnostics.Write(
+                "Npcap native send queue transmit failed; continuing with direct packet injection",
+                exception);
+            RaiseStatus(
+                "A temporary Npcap batch-send error occurred. Native batching is disabled for " +
+                "this session; managed-device control remains active.");
         }
         finally
         {

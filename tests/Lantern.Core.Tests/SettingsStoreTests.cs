@@ -288,6 +288,26 @@ public sealed class SettingsStoreTests
     }
 
     [Fact]
+    public async Task Load_LegacySettingsKeepWholeNetworkMonitoringDisabled()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(directory, "settings.json"),
+                """{"disableUpdateChecks":true}""");
+            var loaded = await new SettingsStore(directory).LoadAsync();
+
+            Assert.True(loaded.DisableUpdateChecks);
+            Assert.False(loaded.TrackAllDeviceUsage);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task SaveAndLoad_PersistsUpdateCheckPreferences()
     {
         var directory = CreateTemporaryDirectory();
@@ -298,6 +318,7 @@ public sealed class SettingsStoreTests
             var settings = new AppSettings
             {
                 DisableUpdateChecks = true,
+                TrackAllDeviceUsage = true,
                 LastUpdateCheckUtc = checkedAt,
             };
 
@@ -305,6 +326,7 @@ public sealed class SettingsStoreTests
             var loaded = await store.LoadAsync();
 
             Assert.True(loaded.DisableUpdateChecks);
+            Assert.True(loaded.TrackAllDeviceUsage);
             Assert.Equal(checkedAt.ToUniversalTime(), loaded.LastUpdateCheckUtc);
         }
         finally

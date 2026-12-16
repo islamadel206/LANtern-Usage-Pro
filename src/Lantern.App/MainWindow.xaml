@@ -2159,7 +2159,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Margin="0,0,6,0" Padding="12,10" CornerRadius="9" Background="{StaticResource SurfaceRaised}" BorderBrush="{StaticResource Border}" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock Text="TODAY, ALL DEVICES" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="UsageTodayTotalLabel" Text="TODAY, TRACKED DEVICES" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock x:Name="UsageTodayTotalText" Margin="0,5,0,0" Text="0 B" FontSize="22" FontWeight="Bold" />
                                 </StackPanel>
                             </Border>
@@ -2191,6 +2191,24 @@
                                           Width="120"
                                           Margin="0,6,0,0"
                                           SelectionChanged="UsageSettings_OnChanged" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,16,12" Width="300">
+                                <TextBlock Text="WHOLE-NETWORK MONITORING"
+                                           Foreground="{StaticResource SecondaryText}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold" />
+                                <CheckBox x:Name="TrackAllDeviceUsageCheckBox"
+                                          Margin="0,7,0,0"
+                                          Content="Monitor usage for every device"
+                                          Foreground="{StaticResource PrimaryText}"
+                                          FontSize="12"
+                                          Checked="TrackAllDeviceUsage_OnChanged"
+                                          Unchecked="TrackAllDeviceUsage_OnChanged" />
+                                <TextBlock Margin="0,4,0,0"
+                                           Text="Optional: sends all client traffic through this PC. Off by default; device rules still work without it."
+                                           Foreground="{StaticResource SecondaryText}"
+                                           FontSize="10"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </WrapPanel>
 
