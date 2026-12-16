@@ -1287,7 +1287,7 @@
                 </Border>
 
                 <Border x:Name="WebsiteActivitySection"
-                        Margin="12,0,12,18"
+                        Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}"
                         ClipToBounds="True"
                         Visibility="Collapsed">
@@ -1298,7 +1298,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="20,18,20,14">
+                        <Grid Margin="14,11,14,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1311,7 +1311,7 @@
                                            FontWeight="SemiBold" />
                                 <TextBlock Margin="0,4,0,0"
                                            Text="Visited domains"
-                                           FontSize="24"
+                                           FontSize="20"
                                            FontWeight="Bold" />
                                 <TextBlock Margin="0,5,0,0"
                                            Text="Open a connected device to inspect the domains LANtern can observe."
@@ -1336,8 +1336,8 @@
                         <Separator Grid.Row="1" Background="{StaticResource Border}" />
                         <Grid Grid.Row="2">
                             <ItemsControl x:Name="WebsiteActivityDeviceList"
-                                          MinHeight="260"
-                                          Margin="16,10,16,16"
+                                          MinHeight="220"
+                                          Margin="12,8,12,12"
                                           ItemsSource="{Binding DeviceActivityGroups}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1349,7 +1349,7 @@
                                             <Expander Style="{StaticResource ActivityExpanderStyle}"
                                                       IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                                                 <Expander.Header>
-                                                    <Grid Margin="14,11,16,11">
+                                                    <Grid Margin="12,8,12,8">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="40" />
                                                             <ColumnDefinition Width="*" />
@@ -1622,7 +1622,7 @@
                 </Border>
 
                 <Border x:Name="DomainRulesSection"
-                        Margin="12,0,12,18"
+                        Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}"
                         ClipToBounds="True"
                         Visibility="Collapsed">
@@ -1635,7 +1635,7 @@
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="20,18,20,14">
+                        <Grid Margin="14,11,14,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -1647,7 +1647,7 @@
                                            FontWeight="SemiBold" />
                                 <TextBlock Margin="0,4,0,0"
                                            Text="Domain rules"
-                                           FontSize="24"
+                                           FontSize="20"
                                            FontWeight="Bold" />
                                 <TextBlock Margin="0,5,0,0"
                                            Text="Block a domain for one device without decrypting HTTPS traffic."
@@ -1663,8 +1663,8 @@
                         </Grid>
                         <Separator Grid.Row="1" Background="{StaticResource Border}" />
                         <Border Grid.Row="2"
-                                Margin="20,18,20,0"
-                                Padding="16"
+                                Margin="14,12,14,0"
+                                Padding="12"
                                 CornerRadius="9"
                                 Background="{StaticResource AccentDark}"
                                 BorderBrush="{StaticResource AccentDark}"
@@ -1686,7 +1686,7 @@
                                                FontWeight="SemiBold" />
                                     <ComboBox x:Name="DomainPresetDeviceSelector"
                                               Margin="0,7,0,0"
-                                              MinHeight="44"
+                                              MinHeight="38"
                                               ItemsSource="{Binding DomainRuleDevices}"
                                               DisplayMemberPath="DisplayName"
                                               AutomationProperties.Name="Device for app preset" />
@@ -1731,7 +1731,7 @@
                             </Grid>
                         </Border>
                         <Border Grid.Row="3"
-                                Margin="20,18,20,16"
+                                Margin="14,12,14,10"
                                 Padding="16"
                                 CornerRadius="9"
                                 Background="{StaticResource InputBackground}"
@@ -1785,12 +1785,12 @@
                             </Grid>
                         </Border>
                         <Grid Grid.Row="4" MinHeight="250">
-                            <StackPanel Margin="20,0,20,18">
+                            <StackPanel Margin="14,0,14,12">
                                 <ItemsControl x:Name="DomainPresetRulesList"
                                               ItemsSource="{Binding DomainPresetRules}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Margin="0,0,0,10"
+                                            <Border Margin="0,0,0,8"
                                                     CornerRadius="9"
                                                     Background="{StaticResource Surface}"
                                                     BorderBrush="{StaticResource AccentDark}"
@@ -2012,11 +2012,11 @@
                 </Border>
 
                 <Border x:Name="UsageSection"
-                        Margin="0,0,12,18"
+                        Margin="0,0,0,12"
                         Style="{StaticResource CardBorderStyle}"
                         Visibility="Collapsed">
                     <StackPanel>
-                        <Grid Margin="24,22,24,18">
+                        <Grid Margin="16,14,16,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
@@ -2028,9 +2028,9 @@
                                            FontWeight="SemiBold" />
                                 <TextBlock Margin="0,4,0,0"
                                            Text="Data usage and quotas"
-                                           FontSize="24"
+                                           FontSize="20"
                                            FontWeight="Bold" />
-                                <TextBlock Margin="0,6,0,0"
+                                <TextBlock Margin="0,4,0,0"
                                            Text="Download and upload are counted together while LANtern control is running. Type 0 for no limit."
                                            Foreground="{StaticResource SecondaryText}"
                                            TextWrapping="Wrap"
@@ -2045,13 +2045,13 @@
                         </Grid>
                         <Separator Background="{StaticResource Border}" />
 
-                        <Grid Margin="24,20,24,0">
+                        <Grid Margin="16,12,16,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Border Margin="0,0,6,0" Padding="16,12" CornerRadius="9" Background="{StaticResource SurfaceRaised}" BorderBrush="{StaticResource Border}" BorderThickness="1">
+                            <Border Margin="0,0,6,0" Padding="12,10" CornerRadius="9" Background="{StaticResource SurfaceRaised}" BorderBrush="{StaticResource Border}" BorderThickness="1">
                                 <StackPanel>
                                     <TextBlock Text="TODAY, ALL DEVICES" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock x:Name="UsageTodayTotalText" Margin="0,5,0,0" Text="0 B" FontSize="22" FontWeight="Bold" />
@@ -2071,7 +2071,7 @@
                             </Border>
                         </Grid>
 
-                        <WrapPanel Margin="24,20,24,0">
+                        <WrapPanel Margin="16,12,16,0">
                             <StackPanel Margin="0,0,28,12">
                                 <TextBlock Text="WEEK STARTS ON" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
                                 <ComboBox x:Name="UsageWeekStartSelector"
@@ -2088,12 +2088,12 @@
                             </StackPanel>
                         </WrapPanel>
 
-                        <TextBlock Margin="24,10,24,0"
+                        <TextBlock Margin="16,8,16,0"
                                    Text="USAGE HISTORY"
                                    Foreground="{StaticResource SecondaryText}"
                                    FontSize="10"
                                    FontWeight="SemiBold" />
-                        <WrapPanel Margin="24,8,24,0">
+                        <WrapPanel Margin="16,6,16,0">
                             <ComboBox x:Name="UsageChartDeviceSelector"
                                       Width="240"
                                       Margin="0,0,12,8"
@@ -2115,16 +2115,16 @@
                                 <TextBlock VerticalAlignment="Center" Text="Upload" Foreground="{StaticResource SecondaryText}" FontSize="11" />
                             </StackPanel>
                         </WrapPanel>
-                        <Border Margin="24,2,24,0"
+                        <Border Margin="16,2,16,0"
                                 Padding="6,10,6,4"
                                 CornerRadius="9"
                                 Background="{StaticResource InputBackground}"
                                 BorderBrush="{StaticResource Border}"
                                 BorderThickness="1">
-                            <controls:UsageBarChart x:Name="UsageChart" Height="230" />
+                            <controls:UsageBarChart x:Name="UsageChart" Height="195" />
                         </Border>
 
-                        <Grid Margin="24,26,24,12">
+                        <Grid Margin="16,16,16,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
@@ -2380,12 +2380,12 @@
                         </ItemsControl>
 
                         <TextBlock x:Name="UsageEmptyText"
-                                   Margin="24,4,24,12"
+                                   Margin="16,4,16,10"
                                    Text="No devices yet. Start control from the Overview page and they will appear here."
                                    Foreground="{StaticResource SecondaryText}"
                                    TextWrapping="Wrap"
                                    FontSize="12" />
-                        <TextBlock Margin="24,0,24,22"
+                        <TextBlock Margin="16,0,16,14"
                                    Text="Quotas are enforced only while LANtern control is running on this computer, and only for IPv4 traffic of devices on this network."
                                    Foreground="{StaticResource SecondaryText}"
                                    TextWrapping="Wrap"
