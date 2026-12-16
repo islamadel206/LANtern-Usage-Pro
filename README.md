@@ -38,6 +38,7 @@ use case.
 - Show the actual connected Wi-Fi SSID and access-point BSSID on Windows, alongside the physical adapter description and local network addresses.
 - Keep a ten-minute network activity chart with 2.5-second samples.
 - Apply independent download and upload limits in `KB/s`.
+- Keep each device's download and upload editors visible with a dedicated Device control page; on compact windows, scroll the device table horizontally instead of losing the limit columns.
 - Adjust download, upload, quota, and quota-throttle values with arrow steppers embedded inside each numeric field. Holding an arrow repeats the adjustment.
 - Use adaptive increments: speed caps step by 100 KB/s below 1 MB/s and 500 KB/s at or above 1 MB/s; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
 - Pause and restore a device's IPv4 internet connection.
