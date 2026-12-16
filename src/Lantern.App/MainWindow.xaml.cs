@@ -30,7 +30,7 @@ public partial class MainWindow : Window
         Timeout = TimeSpan.FromSeconds(5),
     };
     private readonly DeviceRegistry registry = new();
-    private readonly TrafficPolicy policy = new();
+    private readonly TrafficPolicy policy = new(trackAllDeviceUsage: false);
     private readonly SettingsStore settingsStore = new();
     private readonly UsageStore usageStore = new();
     private readonly SemaphoreSlim identitySaveSync = new(1, 1);
@@ -232,6 +232,7 @@ public partial class MainWindow : Window
     {
         InitializeTrayIcon();
         settings = await settingsStore.LoadAsync();
+        policy.TrackAllDeviceUsage = settings.TrackAllDeviceUsage;
         LoadDomainRulesFromSettings();
         await InitializeUsageAsync();
         var adapters = WindowsAdapterService.GetUsableAdapters();
@@ -577,7 +578,7 @@ public partial class MainWindow : Window
         }
 
         domains.Sort(StringComparer.OrdinalIgnoreCase);
-        policy.SetBlockedDomains(macKey, domains);
+        await engine.ApplyBlockedDomainsAsync(macKey, domains);
         RebuildDomainRulePresentation();
         RefreshBlockedActivityState();
         await SaveDomainRulesAsync(status);
@@ -595,7 +596,7 @@ public partial class MainWindow : Window
             }
         }
 
-        policy.SetBlockedDomains(
+        await engine.ApplyBlockedDomainsAsync(
             rule.MacKey,
             settings.BlockedDomains.TryGetValue(rule.MacKey, out var remaining)
                 ? remaining
@@ -634,7 +635,7 @@ public partial class MainWindow : Window
             }
         }
 
-        policy.SetBlockedDomains(
+        await engine.ApplyBlockedDomainsAsync(
             preset.MacKey,
             settings.BlockedDomains.GetValueOrDefault(preset.MacKey, []));
         RebuildDomainRulePresentation();
@@ -1300,6 +1301,7 @@ public partial class MainWindow : Window
             UsageWeekStartSelector.SelectedItem = settings.WeekStartsOn;
             UsageResetDaySelector.ItemsSource = Enumerable.Range(1, 28).ToArray();
             UsageResetDaySelector.SelectedItem = settings.MonthlyResetDay;
+            TrackAllDeviceUsageCheckBox.IsChecked = settings.TrackAllDeviceUsage;
         }
         finally
         {
@@ -1340,6 +1342,37 @@ public partial class MainWindow : Window
         }
     }
 
+    private void TrackAllDeviceUsage_OnChanged(object sender, RoutedEventArgs eventArgs)
+    {
+        if (loadingUsageSettings || TrackAllDeviceUsageCheckBox.IsChecked is not bool enabled ||
+            settings.TrackAllDeviceUsage == enabled)
+        {
+            return;
+        }
+
+        settings.TrackAllDeviceUsage = enabled;
+        MarkSettingsDirty();
+        _ = TrackPendingSettingsChange(ApplyDeviceUsageTrackingModeAsync(enabled));
+    }
+
+    private async Task ApplyDeviceUsageTrackingModeAsync(bool enabled)
+    {
+        try
+        {
+            await engine.SetTrackAllDeviceUsageAsync(enabled);
+            await SaveSettingsIfDirtyAsync();
+            DetailStatusText.Text = enabled
+                ? "Whole-network usage tracking enabled. All client traffic now passes through this PC."
+                : "Whole-network tracking disabled. Only devices with active limits, quotas, pause or domain rules are intercepted.";
+            RefreshUsagePage();
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            DetailStatusText.Text = $"Could not apply the monitoring mode: {exception.Message}";
+        }
+    }
+
     private void UsageChart_OnSelectionChanged(object sender, SelectionChangedEventArgs eventArgs)
     {
         RefreshUsageChart();
@@ -1360,7 +1393,7 @@ public partial class MainWindow : Window
         preferences.MonthlyQuotaGb = row.MonthlyQuotaGb;
         preferences.QuotaAction = row.Action;
         preferences.QuotaThrottleKiloBytesPerSecond = row.ThrottleKiloBytesPerSecond;
-        policy.SetQuota(row.MacKey, preferences.ToQuotaRule());
+        await engine.ApplyQuotaAsync(row.MacKey, preferences.ToQuotaRule());
         row.Update(policy.Usage.GetProgress(row.MacKey));
         MarkSettingsDirty();
         try
