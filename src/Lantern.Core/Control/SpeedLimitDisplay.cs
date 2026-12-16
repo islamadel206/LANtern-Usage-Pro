@@ -1,17 +1,17 @@
 namespace Lantern.Core.Control;
 
 /// <summary>
-/// Speed limit entry values are always decimal MB/s. Persisted values remain
-/// decimal KB/s so older settings are preserved without migration.
+/// Speed caps are entered in megabits per second (Mbps), matching the units
+/// used by ISP plans and speed tests. Persisted values remain decimal KB/s.
 /// </summary>
 public static class SpeedLimitDisplay
 {
-    public const int KilobytesPerMegabyte = 1_000;
+    public const int KilobytesPerMegabit = 125;
 
     public static double ToDisplayValue(int kiloBytesPerSecond) =>
-        Math.Max(0, kiloBytesPerSecond) / (double)KilobytesPerMegabyte;
+        Math.Max(0, kiloBytesPerSecond) / (double)KilobytesPerMegabit;
 
-    public static string GetUnit(int kiloBytesPerSecond) => "MB/s";
+    public static string GetUnit(int kiloBytesPerSecond) => "Mbps";
 
     public static int FromDisplayValue(double value, int previousKiloBytesPerSecond)
     {
@@ -21,7 +21,7 @@ public static class SpeedLimitDisplay
         }
 
         var converted = Math.Round(
-            value * KilobytesPerMegabyte,
+            value * KilobytesPerMegabit,
             MidpointRounding.AwayFromZero);
         return converted >= int.MaxValue ? int.MaxValue : (int)converted;
     }
@@ -34,7 +34,7 @@ public static class SpeedLimitDisplay
         }
 
         var current = Math.Max(0, currentKiloBytesPerSecond);
-        var step = current >= KilobytesPerMegabyte ? 500 : 100;
+        var step = current >= 1_250 ? 125 : 25;
         var next = (long)current + (Math.Sign(direction) * (long)step);
         return (int)Math.Clamp(next, 0, int.MaxValue);
     }
