@@ -532,9 +532,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     public async Task SetTrackAllDeviceUsageAsync(bool enabled)
     {
-        var clients = enabled
-            ? clientMappings.Mappings.ToArray()
-            : GetKnownClientMappings();
+        // Include the current neighbor cache and every peer still tracked
+        // for ARP recovery, regardless of whether whole-network mode is enabled.
+        var clients = GetKnownClientMappings();
         var previous = clients.ToDictionary(
             pair => pair.Key,
             pair => GetEffectiveInterceptionTargets(pair.Value.ToString()));
