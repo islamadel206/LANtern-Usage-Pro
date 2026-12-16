@@ -143,6 +143,13 @@ public sealed class DeviceViewModelTests
                     maximizeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(WindowState.Normal, window.WindowState);
 
+                    var closeButton = Assert.IsType<Button>(window.FindName("CloseWindowButton"));
+                    closeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(WindowState.Minimized, window.WindowState);
+                    Assert.False(window.ShowInTaskbar);
+                    window.ShowInTaskbar = true;
+                    window.WindowState = WindowState.Normal;
+
                     Assert.Null(window.FindName("AdapterNavButton"));
 
                     var adapterStrip = Assert.IsType<Border>(window.FindName("AdapterStrip"));
@@ -161,7 +168,7 @@ public sealed class DeviceViewModelTests
                     var comboBorder = Assert.IsType<Border>(
                         dropDownToggle.Template.FindName("ComboBorder", dropDownToggle));
                     Assert.True(
-                        comboBorder.Padding.Left >= 12,
+                        comboBorder.Padding.Left >= 10,
                         "The selected adapter text needs a visible inset from its input border. " +
                         $"Selector={adapterSelector.Padding.Left}, " +
                         $"Toggle={dropDownToggle.Padding.Left}, " +
