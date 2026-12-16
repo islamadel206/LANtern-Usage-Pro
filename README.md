@@ -23,9 +23,9 @@ alternative with a modern desktop interface, LANtern Control is built for that
 use case.
 
 > [!IMPORTANT]
-> Windows Usage Pro `v0.3.0` is the current release. It includes a Wi-Fi-only
-> Windows build, real SSID display, per-device usage history and quotas. The
-> Linux AppImage remains a separate upstream beta; **macOS is not supported.**
+> Windows Usage Pro `v0.3.4` is the current release. Numeric limit and quota
+> fields include embedded press-and-hold arrow controls with adaptive step
+> sizes. The Linux AppImage remains a separate upstream beta; **macOS is not supported.**
 
 ## Features
 
@@ -36,6 +36,8 @@ use case.
 - Show the actual connected Wi-Fi SSID and access-point BSSID on Windows, alongside the physical adapter description and local network addresses.
 - Keep a ten-minute network activity chart with 2.5-second samples.
 - Apply independent download and upload limits in `KB/s`.
+- Adjust download, upload, quota, and quota-throttle values with arrow steppers embedded inside each numeric field. Holding an arrow repeats the adjustment.
+- Use adaptive increments: speed caps step by 100 KB/s below 1 MB/s and 500 KB/s at or above 1 MB/s; quotas step by 0.1 GB below 10 GB, 1 GB below 100 GB, and 10 GB from 100 GB upward.
 - Pause and restore a device's IPv4 internet connection.
 - Observe domains through DNS queries, TLS server names, and plain HTTP host
   headers without decrypting private HTTPS content.
