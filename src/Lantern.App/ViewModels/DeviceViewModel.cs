@@ -220,10 +220,13 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             if (SetField(ref pauseInternet, value))
             {
                 OnPropertyChanged(nameof(HasActiveRule));
+                OnPropertyChanged(nameof(InternetStateText));
                 _ = changed(this);
             }
         }
     }
+
+    public string InternetStateText => PauseInternet ? "Paused" : "Active";
 
     public bool IsProtected
     {
