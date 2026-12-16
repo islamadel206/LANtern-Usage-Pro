@@ -71,7 +71,7 @@ public sealed class DeviceViewModelTests
                     Assert.True(ContrastRatio(primaryText, background) >= 7);
                     Assert.True(ContrastRatio(secondaryText, background) >= 4.5);
                     Assert.Equal(accent, download);
-                    Assert.True(upload.R > upload.B && upload.R > upload.G);
+                    Assert.True(upload.B > upload.R && upload.B > upload.G);
                     Assert.True(success.G > success.R && success.G > success.B);
 
                     var scrollBarStyle = Assert.IsType<Style>(app.Resources[typeof(ScrollBar)]);
@@ -97,7 +97,6 @@ public sealed class DeviceViewModelTests
                         "SidebarVersionText",
                         "BrandLogo",
                         "OverviewNavButton",
-                        "DeviceControlNavButton",
                         "ActivityNavButton",
                         "DomainRulesNavButton",
                         "AdapterStrip",
@@ -129,7 +128,7 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.3.5", sidebarVersion.Text);
+                    Assert.Equal("v0.3.6", sidebarVersion.Text);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));
@@ -196,29 +195,20 @@ public sealed class DeviceViewModelTests
                     Assert.Equal(Visibility.Visible, overviewSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, domainRulesSection.Visibility);
-                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
+                    Assert.Equal(Visibility.Visible, deviceSection.Visibility);
 
                     var activityNav = Assert.IsType<Button>(window.FindName("ActivityNavButton"));
                     activityNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Collapsed, overviewSection.Visibility);
                     Assert.Equal(Visibility.Visible, websiteSection.Visibility);
+                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
 
                     var overviewNav = Assert.IsType<Button>(window.FindName("OverviewNavButton"));
                     overviewNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(Visibility.Visible, overviewSection.Visibility);
                     Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
-
-                    var deviceControlNav = Assert.IsType<Button>(
-                        window.FindName("DeviceControlNavButton"));
-                    deviceControlNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Collapsed, overviewSection.Visibility);
                     Assert.Equal(Visibility.Visible, deviceSection.Visibility);
-                    Assert.Equal(Visibility.Collapsed, websiteSection.Visibility);
-                    Assert.Equal(Visibility.Collapsed, domainRulesSection.Visibility);
-
-                    overviewNav.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Equal(Visibility.Visible, overviewSection.Visibility);
-                    Assert.Equal(Visibility.Collapsed, deviceSection.Visibility);
+                    Assert.Null(window.FindName("DeviceControlNavButton"));
 
                     var domainRulesNav = Assert.IsType<Button>(
                         window.FindName("DomainRulesNavButton"));
@@ -264,12 +254,14 @@ public sealed class DeviceViewModelTests
                     var chart = Assert.IsType<Lantern.App.Controls.LiveTrafficChart>(
                         window.FindName("TrafficChart"));
                     Assert.Equal(TimeSpan.FromMinutes(10), chart.VisibleDuration);
-                    Assert.Equal(238, chart.Height);
+                    Assert.Equal(138, chart.Height);
                     Assert.True(
                         chart.ClipToBounds,
                         "The traffic chart must clip strokes and markers inside its own drawing surface.");
                     var deviceGrid = Assert.IsType<DataGrid>(window.FindName("DeviceGrid"));
-                    Assert.Equal(76, deviceGrid.RowHeight);
+                    Assert.Equal(62, deviceGrid.RowHeight);
+                    Assert.Equal(252, deviceGrid.Height);
+                    Assert.Equal(ScrollBarVisibility.Auto, ScrollViewer.GetVerticalScrollBarVisibility(deviceGrid));
                     Assert.Equal(
                         ScrollBarVisibility.Auto,
                         ScrollViewer.GetHorizontalScrollBarVisibility(deviceGrid));
@@ -309,11 +301,11 @@ public sealed class DeviceViewModelTests
                     Assert.Contains("Text=\"{Binding PresetName}\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("ItemsSource=\"{Binding Domains}\"", xaml, StringComparison.Ordinal);
                     Assert.Contains("IsExpanded=\"{Binding IsExpanded, Mode=TwoWay}\"", xaml, StringComparison.Ordinal);
-                    chart.Measure(new System.Windows.Size(800, 238));
-                    chart.Arrange(new System.Windows.Rect(0, 0, 800, 238));
+                    chart.Measure(new System.Windows.Size(800, 138));
+                    chart.Arrange(new System.Windows.Rect(0, 0, 800, 138));
                     var emptyChartBitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
                         800,
-                        238,
+                        138,
                         96,
                         96,
                         System.Windows.Media.PixelFormats.Pbgra32);
