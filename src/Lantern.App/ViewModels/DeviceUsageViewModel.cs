@@ -64,6 +64,22 @@ public sealed class UsagePeriodViewModel : INotifyPropertyChanged
 
     public void RefreshQuota() => OnPropertyChanged(nameof(QuotaGb));
 
+    /// <summary>Changes the quota using a step that grows with its current size.</summary>
+    public void AdjustQuota(int direction)
+    {
+        if (direction == 0)
+        {
+            return;
+        }
+
+        var current = Math.Max(0, QuotaGb);
+        var step = current < 10 ? 0.1 : current < 100 ? 1 : 10;
+        QuotaGb = Math.Round(
+            Math.Clamp(current + Math.Sign(direction) * step, 0, 1_000_000),
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
     public void Update(long usedBytes, long limitBytes)
     {
         UsedText = UsageUnits.Format(usedBytes);
