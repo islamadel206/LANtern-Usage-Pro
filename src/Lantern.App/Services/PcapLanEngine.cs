@@ -557,7 +557,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 appliedTransitions.Add((client, oldTargets, newTargets));
             }
         }
-        catch
+        catch (Exception failure)
         {
             policy.TrackAllDeviceUsage = previousSetting;
             foreach (var applied in appliedTransitions.AsEnumerable().Reverse())
@@ -576,6 +576,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 }
             }
 
+            HandleBackgroundFailure("Whole-network monitoring transition failed", failure);
             throw;
         }
     }
@@ -613,11 +614,19 @@ public sealed class PcapLanEngine : IAsyncDisposable
             return;
         }
 
-        foreach (var client in clients)
+        try
         {
-            await ApplyInterceptionTransitionAsync(
-                client,
-                InterceptionTransition.Between(previousTargets, currentTargets));
+            foreach (var client in clients)
+            {
+                await ApplyInterceptionTransitionAsync(
+                    client,
+                    InterceptionTransition.Between(previousTargets, currentTargets));
+            }
+        }
+        catch (Exception exception)
+        {
+            HandleBackgroundFailure("Device policy interception transition failed", exception);
+            throw;
         }
     }
 
