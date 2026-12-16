@@ -4,7 +4,7 @@
 
 # SentryLAN Control — Open-Source SelfishNet Alternative for Windows and Linux
 
-<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.4.3" src="https://img.shields.io/badge/release-v0.4.3-C51B3A?style=flat-square"></a>
+<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.4.4" src="https://img.shields.io/badge/release-v0.4.4-C51B3A?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C51B3A?style=flat-square"></a>
 <img alt="C#" src="https://img.shields.io/badge/language-C%23-239120?style=flat-square&amp;logo=csharp">
 <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&amp;logo=dotnet">
@@ -23,7 +23,7 @@ alternative with a modern desktop interface, SentryLAN Control is built for that
 use case.
 
 > [!IMPORTANT]
-> SentryLAN Control for Windows `v0.4.3` keeps the connected-device table and each device's
+> SentryLAN Control for Windows `v0.4.4` keeps the connected-device table and each device's
 > download/upload limits together on the Overview dashboard. Speed caps are entered
 > in **Mbps** (5 means 5 megabits per second) and are scheduled independently for
 > each device and direction. The compact layout includes search, filters, sorting,
@@ -47,7 +47,9 @@ use case.
 - Resize the device table to fit small device counts and retain an internal scroll area for larger networks.
 - Notify once when a device reaches its daily, weekly or monthly data quota, with the quota action shown in the notification.
 - Schedule speed-limited packets with a bounded per-device, per-direction queue instead of dropping every packet that arrives while a token bucket is empty. The scheduler flushes each accepted frame at its due rate; queues are bounded to avoid unbounded memory growth.
-- Batch unpaced Windows packet injection through Npcap's native send queue where supported (64 KiB batch threshold, 5 ms maximum batch age). Rate-limited frames are injected individually at the due time selected by the pacer, avoiding SharpPcap's `SendQueue.Add(byte[])` path. If native queue insertion fails, batching is disabled for the remainder of that session and packet injection falls back to individual sends. Capture is filtered to IPv4 Ethernet traffic using the controller adapter MAC, with larger kernel buffers for bursts. Actual throughput still depends on the controller Wi-Fi adapter and Npcap driver.
+- Apply speed caps, pauses, data quotas and domain rules only to the selected devices. Devices with no active rule remain on their normal router-to-client path and are not redirected through the controller PC.
+- Keep whole-network usage monitoring as an explicit opt-in: **Monitor usage for every device**. It is off by default because enabling it redirects all client traffic through the controller PC and can reduce throughput depending on the Wi-Fi adapter and driver.
+- Batch unpaced Windows packet injection through Npcap's native send queue where supported (64 KiB batch threshold, 5 ms maximum batch age). Rate-limited frames are injected individually at the due time selected by the pacer, avoiding SharpPcap's `SendQueue.Add(byte[])` path. If native queue insertion fails, batching is disabled for the remainder of that session and packet injection falls back to individual sends. Capture is filtered to IPv4 Ethernet traffic using the controller adapter MAC, with larger kernel buffers for bursts.
 
 - Save bounded forwarding diagnostics, including full exception stack traces and the selected Npcap send path, under `%LOCALAPPDATA%\\LANternControl\\logs\\engine.log`; malformed empty capture records are skipped instead of terminating the forwarding loop.
 - Hide the main window to the notification area with the **X** button; left-click the tray icon to restore, or select **Exit** in its context menu to stop control and close safely.
@@ -115,7 +117,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows installer
 
-1. Download `SentryLAN-Control-Setup-v0.4.3.msi`.
+1. Download `SentryLAN-Control-Setup-v0.4.4.msi`.
 2. Run the setup program.
 3. Choose the installation folder and whether to create Start Menu or desktop
    shortcuts.
@@ -123,7 +125,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows portable version
 
-1. Download `SentryLAN-Control-v0.4.3-win-x64.zip`.
+1. Download `SentryLAN-Control-v0.4.4-win-x64.zip`.
 2. Extract the complete archive to a folder where it can remain.
 3. Run `SentryLAN Control.exe` as Administrator from that folder. Keep the
    extracted files together; no application installation is required.
