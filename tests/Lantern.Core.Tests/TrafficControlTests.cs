@@ -224,10 +224,10 @@ public sealed class TrafficControlTests
     [Theory]
     [InlineData(false, 0, 0, InterceptionTargets.None)]
     [InlineData(true, 0, 0, InterceptionTargets.Client | InterceptionTargets.Gateway)]
-    [InlineData(false, 0, 50, InterceptionTargets.Client | InterceptionTargets.Gateway)]
-    [InlineData(false, 100, 0, InterceptionTargets.Client | InterceptionTargets.Gateway)]
+    [InlineData(false, 0, 50, InterceptionTargets.Client)]
+    [InlineData(false, 100, 0, InterceptionTargets.Gateway)]
     [InlineData(false, 100, 50, InterceptionTargets.Client | InterceptionTargets.Gateway)]
-    public void TrafficPolicy_TargetOnlyModeInterceptsOnlyDevicesWithActiveSpeedRules(
+    public void TrafficPolicy_TargetOnlyModeInterceptsOnlyRequiredSpeedDirections(
         bool pause,
         int downloadLimit,
         int uploadLimit,
@@ -265,7 +265,7 @@ public sealed class TrafficControlTests
         policy.SetBlockedDomains(managedMac, ["youtube.com"]);
 
         Assert.Equal(
-            InterceptionTargets.Client | InterceptionTargets.Gateway,
+            InterceptionTargets.Client,
             policy.GetInterceptionTargets(managedMac));
         Assert.Equal(InterceptionTargets.None, policy.GetInterceptionTargets(unmanagedMac));
 
