@@ -1904,7 +1904,8 @@
                                                 </Border>
                                             </Grid>
 
-                                            <ItemsControl Margin="-6,16,-6,0"
+                                            <ItemsControl x:Name="QuotaPeriodsList"
+                                                          Margin="-6,16,-6,0"
                                                           ItemsSource="{Binding Periods}"
                                                           IsEnabled="{Binding CanEditQuota}"
                                                           Focusable="False">
@@ -1956,7 +1957,7 @@
                                                                             <Border x:Name="QuotaStepperSurface"
                                                                                     Grid.Column="2"
                                                                                     Width="22"
-                                                                                    Margin="0,2,2,2"
+                                                                                    Margin="0,0,2,0"
                                                                                     VerticalAlignment="Stretch"
                                                                                     CornerRadius="5"
                                                                                     Background="{StaticResource InputBackground}"
@@ -2022,7 +2023,7 @@
                                                             <Border x:Name="QuotaSpeedStepperSurface"
                                                                     Grid.Column="3"
                                                                     Width="22"
-                                                                    Margin="0,2,2,2"
+                                                                    Margin="0,0,2,0"
                                                                     VerticalAlignment="Stretch"
                                                                     CornerRadius="5"
                                                                     Background="{StaticResource InputBackground}"
