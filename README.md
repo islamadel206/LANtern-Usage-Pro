@@ -4,7 +4,7 @@
 
 # SentryLAN Control — Open-Source SelfishNet Alternative for Windows and Linux
 
-<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.4.0" src="https://img.shields.io/badge/release-v0.4.0-C51B3A?style=flat-square"></a>
+<a href="https://github.com/islamadel206/LANtern-Usage-Pro/releases/latest"><img alt="Release v0.4.1" src="https://img.shields.io/badge/release-v0.4.1-C51B3A?style=flat-square"></a>
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-C51B3A?style=flat-square"></a>
 <img alt="C#" src="https://img.shields.io/badge/language-C%23-239120?style=flat-square&amp;logo=csharp">
 <img alt=".NET 8" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&amp;logo=dotnet">
@@ -23,7 +23,7 @@ alternative with a modern desktop interface, SentryLAN Control is built for that
 use case.
 
 > [!IMPORTANT]
-> SentryLAN Control for Windows `v0.4.0` keeps the connected-device table and each device's
+> SentryLAN Control for Windows `v0.4.1` keeps the connected-device table and each device's
 > download/upload limits together on the Overview dashboard. The compact layout
 > reduces empty space, uses a unified midnight-blue/cyan/indigo palette, and keeps
 > the limit arrows inside each field. Clicking the window's **X** hides LANtern
@@ -39,7 +39,7 @@ use case.
 - Display live per-device download and upload speeds.
 - Show the actual connected Wi-Fi SSID and access-point BSSID on Windows, alongside the physical adapter description and local network addresses.
 - Keep a ten-minute network activity chart with 2.5-second samples.
-- Apply independent download and upload limits in `KB/s`.
+- Apply independent per-device download and upload caps in `Mbps` (5 means 5 megabits per second; 0 means unlimited). Values are still stored internally as KB/s, so existing saved rules are preserved.
 - Keep the connected-device list and each device's download/upload limit editors together on the Overview dashboard. The table scrolls internally when there are many devices or a narrow window.
 - Show a clear device type icon and label, today's traffic total, and a compact details dialog from each device row.
 - Search devices by name, device type, IP address or MAC address; filter by online state, pause state, active speed limits or mobile/tablet; sort by name, download speed, upload speed or today's usage.
@@ -111,7 +111,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows installer
 
-1. Download `SentryLAN-Control-Setup-v0.4.0.msi`.
+1. Download `SentryLAN-Control-Setup-v0.4.1.msi`.
 2. Run the setup program.
 3. Choose the installation folder and whether to create Start Menu or desktop
    shortcuts.
@@ -119,7 +119,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Windows portable version
 
-1. Download `SentryLAN-Control-v0.4.0-win-x64.zip`.
+1. Download `SentryLAN-Control-v0.4.1-win-x64.zip`.
 2. Extract the complete archive to a folder where it can remain.
 3. Run `SentryLAN Control.exe` as Administrator from that folder. Keep the
    extracted files together; no application installation is required.
