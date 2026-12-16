@@ -47,6 +47,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private SendQueue? forwardingSendQueue;
     private long forwardingQueueStartedAt;
     private readonly object forwardingQueueSync = new();
+    private readonly ForwardingPacer forwardingPacer = new();
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -150,12 +151,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 DateTimeOffset.UtcNow,
                 "Gateway");
 
+            forwardingPacer.Clear();
             frameRouter = new FrameRouter(
                 adapter.LocalMac,
                 adapter.LocalAddress,
                 gatewayMac,
                 clients,
-                policy);
+                policy,
+                enforceRateLimits: false,
+                recordUsageImmediately: false,
+                deferQuotaEnforcement: true);
 
             RaiseStatus("Loading devices already observed by Windows…");
             engineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -164,7 +169,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 TaskCreationOptions.RunContinuationsAsynchronously);
             var forwardingTask = Task.Run(
                 () => RunForwardingLoop(engineCancellation.Token, forwarderStarted));
-            backgroundTask = forwardingTask;
+            var pacingTask = Task.Run(
+                () => RunPacedForwardingLoop(engineCancellation.Token));
+            backgroundTask = Task.WhenAll(forwardingTask, pacingTask);
             await forwarderStarted.Task.WaitAsync(
                 TimeSpan.FromSeconds(2),
                 cancellationToken);
@@ -174,6 +181,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             PoisonClients();
             backgroundTask = Task.WhenAll(
                 forwardingTask,
+                pacingTask,
                 RunMaintenanceAsync(engineCancellation.Token));
             const string activeMessage =
                 "Live monitoring active — 0 KB/s is unlimited and remains visible.";
@@ -403,6 +411,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             }
 
             restoring = true;
+            forwardingPacer.Clear();
             try
             {
                 await ForwardingShutdown.RunAsync(
@@ -467,11 +476,14 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         var clients = clientMappings.Mappings;
         var previousTargets = policy.GetInterceptionTargets(macAddress);
-        policy.SetRule(macAddress, rule.Normalize());
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        policy.SetRule(normalizedMac, rule.Normalize());
+        // Pending packets were scheduled with the previous cap. Drop only this
+        // device's stale queue so the new rule takes effect immediately.
+        forwardingPacer.ClearDevice(normalizedMac);
         var currentTargets = policy.GetInterceptionTargets(macAddress);
         if (controlling)
         {
-            var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
             foreach (var client in clients)
             {
                 if (string.Equals(
@@ -572,14 +584,6 @@ public sealed class PcapLanEngine : IAsyncDisposable
         }
 
         var result = frameRouter.Route(bytes);
-        if (result.Direction is not null && result.ClientMac is not null)
-        {
-            registry.RecordTraffic(
-                result.ClientMac,
-                result.Direction.Value,
-                result.MeteredByteCount);
-        }
-
         if (result.Direction == TrafficDirection.Upload &&
             result.ClientMac is not null &&
             result.Observation is { } observation)
@@ -593,14 +597,97 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     result.BlockedByDomain));
         }
 
-        if (result.Action == FrameAction.Forward && result.Frame is not null)
+        if (result.Action == FrameAction.Forward &&
+            result.Frame is not null &&
+            result.ClientMac is not null &&
+            result.Direction is { } direction)
         {
+            var deviceKey = TrafficPolicy.NormalizeMac(result.ClientMac.ToString());
+            var quota = policy.GetQuotaEnforcement(deviceKey);
+            if (quota.State == Lantern.Core.Usage.QuotaState.Blocked)
+            {
+                Interlocked.Increment(ref droppedPacketCount);
+                return;
+            }
+
+            var rule = policy.GetRule(deviceKey);
+            var kiloBytesPerSecond = direction == TrafficDirection.Download
+                ? rule.DownloadKiloBytesPerSecond
+                : rule.UploadKiloBytesPerSecond;
+
+            if (kiloBytesPerSecond > 0)
+            {
+                if (!forwardingPacer.TryEnqueue(
+                        deviceKey,
+                        direction,
+                        kiloBytesPerSecond,
+                        result.Frame,
+                        result.MeteredByteCount,
+                        result.ClientMac))
+                {
+                    Interlocked.Increment(ref droppedPacketCount);
+                }
+
+                return;
+            }
+
+            if (!policy.ShouldForwardUnderQuota(deviceKey, direction, result.Frame.Length))
+            {
+                Interlocked.Increment(ref droppedPacketCount);
+                return;
+            }
+
             SendForwardingPacket(result.Frame);
+            policy.Usage.Record(
+                deviceKey,
+                direction,
+                Math.Max(0, result.MeteredByteCount));
+            registry.RecordTraffic(
+                result.ClientMac,
+                direction,
+                result.MeteredByteCount);
             Interlocked.Increment(ref forwardedPacketCount);
         }
         else if (result.Action == FrameAction.Drop)
         {
             Interlocked.Increment(ref droppedPacketCount);
+        }
+    }
+
+    private async Task RunPacedForwardingLoop(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await forwardingPacer.RunAsync(
+                (clientMac, direction, bytes, meteredByteCount) =>
+                {
+                    if (!controlling || restoring)
+                    {
+                        return;
+                    }
+
+                    var deviceKey = TrafficPolicy.NormalizeMac(clientMac.ToString());
+                    if (policy.GetRule(deviceKey).PauseInternet ||
+                        !policy.ShouldForwardUnderQuota(deviceKey, direction, bytes.Length))
+                    {
+                        Interlocked.Increment(ref droppedPacketCount);
+                        return;
+                    }
+
+                    SendForwardingPacket(bytes);
+                    policy.Usage.Record(
+                        deviceKey,
+                        direction,
+                        Math.Max(0, meteredByteCount));
+                    registry.RecordTraffic(clientMac, direction, meteredByteCount);
+                    Interlocked.Increment(ref forwardedPacketCount);
+                },
+                () => restoring || !controlling,
+                cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            HandleBackgroundFailure("Paced forwarding failed", exception);
         }
     }
 
@@ -926,6 +1013,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private async Task RestoreArpAsync()
     {
+        // No queued client traffic may race with the corrective ARP announcements.
+        forwardingPacer.Clear();
+
         // Drain already-approved data frames before restoring the real ARP path.
         // If a batch send fails, still continue with corrective ARP announcements.
         try

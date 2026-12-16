@@ -111,6 +111,42 @@ public sealed class FrameRouterTests
     }
 
     [Fact]
+    public void Route_ExternalPacingDefersUsageAccountingUntilQueueAcceptance()
+    {
+        var policy = new TrafficPolicy();
+        var router = new FrameRouter(
+            LocalMac,
+            LocalIp,
+            GatewayMac,
+            new Dictionary<IPAddress, PhysicalAddress> { [ClientIp] = ClientMac },
+            policy,
+            enforceRateLimits: false,
+            recordUsageImmediately: false);
+        var frame = BuildIpv4Frame(
+            LocalMac,
+            ClientMac,
+            ClientIp,
+            IPAddress.Parse("8.8.8.8"),
+            100);
+
+        var result = router.Route(frame);
+
+        Assert.Equal(FrameAction.Forward, result.Action);
+        Assert.Equal(
+            0,
+            policy.Usage.GetTotals(ClientMac.ToString(), Lantern.Core.Usage.UsagePeriod.Today).TotalBytes);
+
+        policy.Usage.Record(
+            ClientMac.ToString(),
+            TrafficDirection.Upload,
+            result.MeteredByteCount);
+
+        Assert.Equal(
+            result.MeteredByteCount,
+            policy.Usage.GetTotals(ClientMac.ToString(), Lantern.Core.Usage.UsagePeriod.Today).UploadBytes);
+    }
+
+    [Fact]
     public void Route_BlockedDomainDropsOnlyTheMatchingClientsOutboundRequest()
     {
         var policy = new TrafficPolicy();

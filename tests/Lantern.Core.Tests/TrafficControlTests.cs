@@ -8,6 +8,37 @@ namespace Lantern.Core.Tests;
 public sealed class TrafficControlTests
 {
     [Fact]
+    public void SpeedLimitDisplay_AlwaysUsesMegabitsPerSecond()
+    {
+        Assert.Equal("Mbps", SpeedLimitDisplay.GetUnit(0));
+        Assert.Equal("Mbps", SpeedLimitDisplay.GetUnit(500));
+        Assert.Equal(4, SpeedLimitDisplay.ToDisplayValue(500));
+        Assert.Equal(40, SpeedLimitDisplay.ToDisplayValue(5_000));
+    }
+
+    [Theory]
+    [InlineData(5, 0, 625)]
+    [InlineData(0.5, 0, 63)]
+    [InlineData(0.125, 0, 16)]
+    [InlineData(0, 0, 0)]
+    public void SpeedLimitDisplay_EnteredNumberAlwaysMeansMegabitsPerSecond(
+        double entered,
+        int previousKiloBytesPerSecond,
+        int expectedKiloBytesPerSecond)
+    {
+        Assert.Equal(
+            expectedKiloBytesPerSecond,
+            SpeedLimitDisplay.FromDisplayValue(entered, previousKiloBytesPerSecond));
+    }
+
+    [Fact]
+    public void SpeedLimitDisplay_ChangingExistingValueDoesNotReusePreviousUnit()
+    {
+        Assert.Equal(63, SpeedLimitDisplay.FromDisplayValue(0.5, 5_000));
+        Assert.Equal(625, SpeedLimitDisplay.FromDisplayValue(5, 0));
+    }
+
+    [Fact]
     public void TokenBucket_ZeroRateIsUnlimited()
     {
         var clock = new ManualClock();

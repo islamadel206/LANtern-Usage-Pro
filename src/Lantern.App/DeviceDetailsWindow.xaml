@@ -125,14 +125,14 @@
                         <StackPanel Margin="0,0,8,0">
                             <TextBlock Text="DOWNLOAD LIMIT" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
                             <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                                <TextBlock x:Name="DownloadLimitValue" Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}}" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock x:Name="DownloadLimitValue" Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.###}}" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock Margin="5,2,0,0" Text="{Binding DownloadLimitUnit}" Foreground="{StaticResource SecondaryText}" FontSize="10"/>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="8,0,0,0">
                             <TextBlock Text="UPLOAD LIMIT" Foreground="{StaticResource SecondaryText}" FontSize="9" FontWeight="SemiBold"/>
                             <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                                <TextBlock Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}}" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.###}}" FontSize="15" FontWeight="Bold"/>
                                 <TextBlock Margin="5,2,0,0" Text="{Binding UploadLimitUnit}" Foreground="{StaticResource SecondaryText}" FontSize="10"/>
                             </StackPanel>
                         </StackPanel>
@@ -142,7 +142,7 @@
         </Border>
 
         <TextBlock Grid.Row="3" Margin="2,12,2,0"
-                   Text="A limit of 0 means unlimited. The controller device and gateway are protected from traffic rules."
+                   Text="Limits are entered in Mbps; 0 means unlimited. The controller device and gateway are protected from traffic rules."
                    Foreground="{StaticResource SecondaryText}" FontSize="10" TextWrapping="Wrap"/>
     </Grid>
 </Window>
