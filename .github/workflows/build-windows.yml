@@ -23,7 +23,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lantern-windows-build-v035
+  group: lantern-windows-build-v036
   cancel-in-progress: true
 
 jobs:
