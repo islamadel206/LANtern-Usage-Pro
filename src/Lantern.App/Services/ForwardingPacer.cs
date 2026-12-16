@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using Lantern.Core.Control;
 
 namespace Lantern.App.Services;
@@ -45,10 +46,18 @@ public sealed class ForwardingPacer
         string macAddress,
         TrafficDirection direction,
         int kiloBytesPerSecond,
-        byte[] frame)
+        byte[] frame,
+        int meteredByteCount,
+        PhysicalAddress clientMac)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(macAddress);
         ArgumentNullException.ThrowIfNull(frame);
+        ArgumentNullException.ThrowIfNull(clientMac);
+        if (meteredByteCount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(meteredByteCount));
+        }
+
         if (kiloBytesPerSecond <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(kiloBytesPerSecond));
@@ -90,7 +99,11 @@ public sealed class ForwardingPacer
             var dueAt = checked(startAt + packetDuration);
             flow.NextDueTimestamp = dueAt;
 
-            var scheduled = new ScheduledFrame(key, frame);
+            var scheduled = new ScheduledFrame(
+                key,
+                clientMac,
+                frame,
+                meteredByteCount);
             queue.Enqueue(scheduled, dueAt);
             queuedBytes += frame.Length;
             queuedBytesByFlow[key] = currentFlowBytes + frame.Length;
@@ -152,7 +165,7 @@ public sealed class ForwardingPacer
     }
 
     public async Task RunAsync(
-        Action<byte[]> send,
+        Action<PhysicalAddress, TrafficDirection, byte[], int> send,
         Func<bool> stopRequested,
         CancellationToken cancellationToken)
     {
@@ -195,7 +208,11 @@ public sealed class ForwardingPacer
             {
                 if (!stopRequested())
                 {
-                    send(ready.Frame);
+                    send(
+                        ready.ClientMac,
+                        ready.Flow.Direction,
+                        ready.Frame,
+                        ready.MeteredByteCount);
                 }
 
                 continue;
@@ -234,5 +251,9 @@ public sealed class ForwardingPacer
         public long NextDueTimestamp { get; set; }
     }
 
-    private sealed record ScheduledFrame(FlowKey Flow, byte[] Frame);
+    private sealed record ScheduledFrame(
+        FlowKey Flow,
+        PhysicalAddress ClientMac,
+        byte[] Frame,
+        int MeteredByteCount);
 }
