@@ -1154,8 +1154,8 @@
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
-                                                                 Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                                 ToolTip="Enter the limit in MB/s. Example: 5 = 5 MB/s; 0 = unlimited."
+                                                                 Text="{Binding DownloadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
@@ -1211,8 +1211,8 @@
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                 ToolTip="Under 1 MB/s the value is shown in KB/s. 0 means unlimited."
-                                                                 Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                                 ToolTip="Enter the limit in MB/s. Example: 5 = 5 MB/s; 0 = unlimited."
+                                                                 Text="{Binding UploadLimitDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
@@ -2300,7 +2300,7 @@
                                                                  FontSize="16"
                                                                  FontWeight="Bold"
                                                                  ToolTip="Click to rename this device"
-                                                                 Text="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                                                 Text="{Binding DisplayName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                     </StackPanel>
                                                     <TextBlock Margin="18,3,0,0"
                                                                Text="{Binding Details}"
@@ -2373,7 +2373,7 @@
                                                                             <TextBox x:Name="QuotaGbEditor"
                                                                                      Style="{StaticResource CompactLimitTextBoxStyle}"
                                                                                      ToolTip="Allowance in GB. Arrow steps adapt: 0.1 GB, 1 GB, then 10 GB."
-                                                                                     Text="{Binding QuotaGb, StringFormat={}{0:0.##}, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                                                                     Text="{Binding QuotaGb, StringFormat={}{0:0.##}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                                             <TextBlock Grid.Column="1"
                                                                                        Margin="2,0,5,0"
                                                                                        VerticalAlignment="Center"
@@ -2436,8 +2436,8 @@
                                                             </Grid.ColumnDefinitions>
                                                             <TextBox x:Name="ThrottleLimitEditor"
                                                                      Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                     ToolTip="Under 1 MB/s the value is shown in KB/s."
-                                                                     Text="{Binding ThrottleSpeedDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=LostFocus}" />
+                                                                     ToolTip="Enter the throttle speed in MB/s."
+                                                                     Text="{Binding ThrottleSpeedDisplayValue, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                             <Border Grid.Column="1" Margin="0,7" Background="{StaticResource Border}" />
                                                             <TextBlock x:Name="ThrottleLimitUnitText"
                                                                        Grid.Column="2"
