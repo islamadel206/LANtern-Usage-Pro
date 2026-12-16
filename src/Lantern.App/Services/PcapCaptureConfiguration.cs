@@ -16,8 +16,8 @@ public static class PcapCaptureConfiguration
             Mode = mode,
             ReadTimeout = 1,
             Snaplen = 65_536,
-            BufferSize = 8 * 1024 * 1024,
-            KernelBufferSize = 8 * 1024 * 1024,
+            BufferSize = 16 * 1024 * 1024,
+            KernelBufferSize = 16 * 1024 * 1024,
             MinToCopy = 0,
             Immediate = true,
         };
