@@ -1577,6 +1577,9 @@ public partial class MainWindow : Window
             month += progress.Month;
         }
 
+        UsageTodayTotalLabel.Text = settings.TrackAllDeviceUsage
+            ? "TODAY, ALL DEVICES"
+            : "TODAY, TRACKED DEVICES";
         UsageTodayTotalText.Text = UsageUnits.Format(today.TotalBytes);
         UsageWeekTotalText.Text = UsageUnits.Format(week.TotalBytes);
         UsageMonthTotalText.Text = UsageUnits.Format(month.TotalBytes);
