@@ -121,18 +121,18 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 
 ### Linux AppImage beta (upstream project)
 
-1. Download `SentryLAN-Control-v0.1.0-x86_64.AppImage` from the [upstream LANtern project](https://github.com/humane125/LANtern-Control/releases/latest).
+1. Download `LANtern-Control-v0.1.0-x86_64.AppImage` from the [upstream LANtern project](https://github.com/humane125/LANtern-Control/releases/latest).
 2. Make it executable through **Properties > Permissions > Allow executing file
    as program**, or run:
 
    ```bash
-   chmod +x SentryLAN-Control-v0.1.0-x86_64.AppImage
+   chmod +x LANtern-Control-v0.1.0-x86_64.AppImage
    ```
 
 3. Double-click the AppImage, or start it from a terminal:
 
    ```bash
-   ./SentryLAN-Control-v0.1.0-x86_64.AppImage
+   ./LANtern-Control-v0.1.0-x86_64.AppImage
    ```
 
 4. Approve the graphical administrator prompt on first launch. Later launches
@@ -140,7 +140,7 @@ Download the Windows installer or portable ZIP from [LANtern Usage Pro Releases]
 5. If FUSE is unavailable, use:
 
    ```bash
-   APPIMAGE_EXTRACT_AND_RUN=1 ./SentryLAN-Control-v0.1.0-x86_64.AppImage
+   APPIMAGE_EXTRACT_AND_RUN=1 ./LANtern-Control-v0.1.0-x86_64.AppImage
    ```
 
 Click **Stop & restore** before changing networks or disconnecting the selected
