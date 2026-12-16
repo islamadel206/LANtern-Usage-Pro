@@ -8,7 +8,7 @@ public static class ForwardingBatchPolicy
 {
     public const int QueueCapacityBytes = 2 * 1024 * 1024;
     public const int FlushAtBytes = 64 * 1024;
-    public static TimeSpan MaximumQueueAge { get; } = TimeSpan.FromMilliseconds(2);
+    public static TimeSpan MaximumQueueAge { get; } = TimeSpan.FromMilliseconds(5);
 
     public static bool ShouldFlush(int queuedBytes, TimeSpan queueAge) =>
         queuedBytes > 0 &&
