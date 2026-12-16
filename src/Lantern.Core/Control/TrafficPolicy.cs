@@ -20,11 +20,26 @@ public sealed class TrafficPolicy
     private readonly ConcurrentDictionary<string, QuotaThrottle> quotaThrottles =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<double>? clockSeconds;
+    private int trackAllDeviceUsage = 1;
 
-    public TrafficPolicy(Func<double>? clockSeconds = null, UsageTracker? usage = null)
+    public TrafficPolicy(
+        Func<double>? clockSeconds = null,
+        UsageTracker? usage = null,
+        bool trackAllDeviceUsage = true)
     {
         this.clockSeconds = clockSeconds;
+        this.trackAllDeviceUsage = trackAllDeviceUsage ? 1 : 0;
         Usage = usage ?? new UsageTracker();
+    }
+
+    /// <summary>
+    /// When enabled, intercept every client so its traffic can be included in
+    /// usage totals. When disabled, only devices with active controls are intercepted.
+    /// </summary>
+    public bool TrackAllDeviceUsage
+    {
+        get => Volatile.Read(ref trackAllDeviceUsage) != 0;
+        set => Volatile.Write(ref trackAllDeviceUsage, value ? 1 : 0);
     }
 
     /// <summary>Per-device usage history and data quotas.</summary>
@@ -76,8 +91,25 @@ public sealed class TrafficPolicy
 
     public InterceptionTargets GetInterceptionTargets(string macAddress)
     {
-        _ = NormalizeMac(macAddress);
-        return InterceptionTargets.Client | InterceptionTargets.Gateway;
+        var key = NormalizeMac(macAddress);
+        const InterceptionTargets both = InterceptionTargets.Client | InterceptionTargets.Gateway;
+
+        if (TrackAllDeviceUsage)
+        {
+            return both;
+        }
+
+        // Only redirect a device when a feature actually needs to inspect or
+        // control its traffic. Merely discovering a device must never put its
+        // normal internet path through this computer.
+        if (rules.ContainsKey(key) ||
+            Usage.GetQuota(key).HasLimit ||
+            (blockedDomains.TryGetValue(key, out var domains) && domains.Length > 0))
+        {
+            return both;
+        }
+
+        return InterceptionTargets.None;
     }
 
     public void RemoveRule(string macAddress) => rules.TryRemove(NormalizeMac(macAddress), out _);
