@@ -1586,7 +1586,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 $"Device {normalizedMac}; IPs: {string.Join(", ", failedAddresses)}.");
             RaiseStatus(
                 $"Device {normalizedMac} was isolated after repeated forwarding failures, but " +
-                "some ARP mappings still need restoration: {string.Join(", ", failedAddresses)}.");
+                $"some ARP mappings still need restoration: {string.Join(", ", failedAddresses)}.");
         }
     }
 
