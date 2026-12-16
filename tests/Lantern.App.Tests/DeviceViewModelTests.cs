@@ -128,7 +128,7 @@ public sealed class DeviceViewModelTests
 
                     var sidebarVersion = Assert.IsType<TextBlock>(
                         window.FindName("SidebarVersionText"));
-                    Assert.Equal("v0.3.0", sidebarVersion.Text);
+                    Assert.Equal("v0.3.1", sidebarVersion.Text);
 
                     var minimizeButton = Assert.IsType<Button>(
                         window.FindName("MinimizeWindowButton"));
@@ -300,12 +300,22 @@ public sealed class DeviceViewModelTests
                         var binding = Assert.IsType<Binding>(
                             BindingOperations.GetBinding(editor, TextBox.TextProperty));
 
+                        var expectedPath = header == "DOWN LIMIT"
+                            ? "DownloadLimitMegabytesPerSecond"
+                            : "UploadLimitMegabytesPerSecond";
+                        Assert.Equal(expectedPath, binding.Path.Path);
                         Assert.Equal(
                             UpdateSourceTrigger.PropertyChanged,
                             binding.UpdateSourceTrigger);
                         Assert.True(
                             binding.Delay >= 300,
-                            "Limit changes must be debounced so typing 1000 does not apply 1, 10, and 100 first.");
+                            "Limit changes must be debounced so typing a decimal MB/s value does not apply partial input.");
+                        var unit = Assert.IsType<TextBlock>(templateRoot.FindName("LimitUnitText"));
+                        Assert.Equal("MB/s", unit.Text);
+                        var increase = Assert.IsType<Button>(templateRoot.FindName("LimitStepUpButton"));
+                        var decrease = Assert.IsType<Button>(templateRoot.FindName("LimitStepDownButton"));
+                        Assert.Equal("▲", increase.Content);
+                        Assert.Equal("▼", decrease.Content);
                     }
 
                     var now = DateTimeOffset.Parse("2026-08-01T12:00:00Z");
@@ -493,6 +503,64 @@ public sealed class DeviceViewModelTests
     }
 
     [Fact]
+    public void SpeedLimitMegabytesPerSecond_ConvertsToPersistedKilobytesAndZeroIsUnlimited()
+    {
+        var now = DateTimeOffset.Parse("2026-07-31T00:00:00Z");
+        var snapshot = new DeviceSnapshot(
+            PhysicalAddress.Parse("0E4F69CCE4F0"),
+            IPAddress.Parse("192.168.31.213"),
+            "POCO-F6",
+            now,
+            now,
+            0,
+            0);
+        var viewModel = new DeviceViewModel(_ => Task.CompletedTask);
+        viewModel.Initialize(snapshot, new DevicePreferences(), false, "Online");
+
+        Assert.Equal(0, viewModel.DownloadLimitMegabytesPerSecond);
+        Assert.Equal(0, viewModel.UploadLimitMegabytesPerSecond);
+
+        viewModel.DownloadLimitMegabytesPerSecond = 1.5;
+        viewModel.UploadLimitMegabytesPerSecond = 0.75;
+
+        Assert.Equal(1_500, viewModel.DownloadLimit);
+        Assert.Equal(750, viewModel.UploadLimit);
+        Assert.Equal(1.5, viewModel.DownloadLimitMegabytesPerSecond);
+        Assert.Equal(0.75, viewModel.UploadLimitMegabytesPerSecond);
+
+        viewModel.DownloadLimitMegabytesPerSecond = 0;
+        viewModel.UploadLimitMegabytesPerSecond = 0;
+        Assert.Equal(0, viewModel.DownloadLimit);
+        Assert.Equal(0, viewModel.UploadLimit);
+    }
+
+    [Fact]
+    public void Initialize_IgnoresLegacySpeedValuesWithoutExplicitEnableFlags()
+    {
+        var now = DateTimeOffset.Parse("2026-07-31T00:00:00Z");
+        var snapshot = new DeviceSnapshot(
+            PhysicalAddress.Parse("0E4F69CCE4F0"),
+            IPAddress.Parse("192.168.31.213"),
+            "POCO-F6",
+            now,
+            now,
+            0,
+            0);
+        var preferences = new DevicePreferences
+        {
+            DownloadKiloBytesPerSecond = 6_000,
+            UploadKiloBytesPerSecond = 3_000,
+        };
+        var viewModel = new DeviceViewModel(_ => Task.CompletedTask);
+
+        viewModel.Initialize(snapshot, preferences, false, "Online");
+
+        Assert.Equal(0, viewModel.DownloadLimit);
+        Assert.Equal(0, viewModel.UploadLimit);
+        Assert.False(viewModel.HasActiveRule);
+    }
+
+    [Fact]
     public void SetPresence_ShowsOfflineWithoutDiscardingTheDevice()
     {
         var now = DateTimeOffset.Parse("2026-08-01T12:00:00Z");
@@ -527,6 +595,7 @@ public sealed class DeviceViewModelTests
             0);
         var preferences = new DevicePreferences
         {
+            DownloadLimitEnabled = true,
             DownloadKiloBytesPerSecond = 500,
         };
         var viewModel = new DeviceViewModel(_ => Task.CompletedTask);

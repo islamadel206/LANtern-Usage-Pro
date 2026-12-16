@@ -108,6 +108,20 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         private set => SetField(ref totalRate, value);
     }
 
+    /// <summary>Download cap displayed in decimal MB/s. Zero means unlimited.</summary>
+    public double DownloadLimitMegabytesPerSecond
+    {
+        get => downloadLimit / 1_000D;
+        set => DownloadLimit = ToKiloBytesPerSecond(value);
+    }
+
+    /// <summary>Upload cap displayed in decimal MB/s. Zero means unlimited.</summary>
+    public double UploadLimitMegabytesPerSecond
+    {
+        get => uploadLimit / 1_000D;
+        set => UploadLimit = ToKiloBytesPerSecond(value);
+    }
+
     public int DownloadLimit
     {
         get => downloadLimit;
@@ -115,6 +129,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             if (SetField(ref downloadLimit, Math.Max(0, value)))
             {
+                OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
                 OnPropertyChanged(nameof(HasActiveRule));
                 _ = changed(this);
             }
@@ -128,6 +143,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             if (SetField(ref uploadLimit, Math.Max(0, value)))
             {
+                OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
                 OnPropertyChanged(nameof(HasActiveRule));
                 _ = changed(this);
             }
@@ -186,11 +202,17 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         MacKey = snapshot.MacAddress.ToString();
         MacAddress = FormatMac(MacKey);
         alias = string.IsNullOrWhiteSpace(preferences?.Alias) ? null : preferences.Alias.Trim();
-        downloadLimit = Math.Max(0, preferences?.DownloadKiloBytesPerSecond ?? 0);
-        uploadLimit = Math.Max(0, preferences?.UploadKiloBytesPerSecond ?? 0);
+        downloadLimit = preferences?.DownloadLimitEnabled == true
+            ? Math.Max(0, preferences.DownloadKiloBytesPerSecond)
+            : 0;
+        uploadLimit = preferences?.UploadLimitEnabled == true
+            ? Math.Max(0, preferences.UploadKiloBytesPerSecond)
+            : 0;
         pauseInternet = !isProtectedDevice && (preferences?.PauseInternet ?? false);
         OnPropertyChanged(nameof(DownloadLimit));
         OnPropertyChanged(nameof(UploadLimit));
+        OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
+        OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
         OnPropertyChanged(nameof(PauseInternet));
         OnPropertyChanged(nameof(HasActiveRule));
         IsProtected = isProtectedDevice;
@@ -235,6 +257,21 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
             >= 1_000 => $"{bytesPerSecond / 1_000:0.0} KB/s",
             _ => $"{bytesPerSecond:0} B/s",
         };
+    }
+
+    private static int ToKiloBytesPerSecond(double megabytesPerSecond)
+    {
+        if (!double.IsFinite(megabytesPerSecond) || megabytesPerSecond <= 0)
+        {
+            return 0;
+        }
+
+        var kiloBytesPerSecond = Math.Round(
+            megabytesPerSecond * 1_000D,
+            MidpointRounding.AwayFromZero);
+        return kiloBytesPerSecond >= int.MaxValue
+            ? int.MaxValue
+            : (int)kiloBytesPerSecond;
     }
 
     private static string FormatMac(string value) =>

@@ -19,6 +19,8 @@ public sealed class SettingsStoreTests
                     {
                         Alias = "Living room",
                         LearnedHostName = "POCO-F6",
+                        DownloadLimitEnabled = true,
+                        UploadLimitEnabled = true,
                         DownloadKiloBytesPerSecond = 500,
                         UploadKiloBytesPerSecond = 100,
                         PauseInternet = true,
@@ -34,10 +36,46 @@ public sealed class SettingsStoreTests
             Assert.Equal("E261190DBD54", saved.Key);
             Assert.Equal("Living room", saved.Value.Alias);
             Assert.Equal("POCO-F6", saved.Value.LearnedHostName);
+            Assert.True(saved.Value.DownloadLimitEnabled);
+            Assert.True(saved.Value.UploadLimitEnabled);
             Assert.Equal(500, saved.Value.DownloadKiloBytesPerSecond);
             Assert.Equal(100, saved.Value.UploadKiloBytesPerSecond);
             Assert.True(saved.Value.PauseInternet);
             Assert.Equal("192.168.31.213", saved.Value.LastKnownIp);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Load_LegacySpeedValuesWithoutExplicitEnableFlagsDefaultsToUnlimited()
+    {
+        var directory = CreateTemporaryDirectory();
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(directory, "settings.json"),
+                """
+                {
+                  "devices": {
+                    "0E4F69CCE4F0": {
+                      "downloadKiloBytesPerSecond": 6000,
+                      "uploadKiloBytesPerSecond": 3000
+                    }
+                  }
+                }
+                """);
+            var store = new SettingsStore(directory);
+
+            var loaded = await store.LoadAsync();
+
+            var preferences = Assert.Single(loaded.Devices).Value;
+            Assert.False(preferences.DownloadLimitEnabled);
+            Assert.False(preferences.UploadLimitEnabled);
+            Assert.Equal(0, preferences.DownloadKiloBytesPerSecond);
+            Assert.Equal(0, preferences.UploadKiloBytesPerSecond);
         }
         finally
         {
@@ -193,6 +231,8 @@ public sealed class SettingsStoreTests
                   "devices": {
                     "0E4F69CCE4F0": {
                       "learnedHostName": "POCO-F6",
+                      "downloadLimitEnabled": true,
+                      "uploadLimitEnabled": true,
                       "downloadKiloBytesPerSecond": 500,
                       "uploadKiloBytesPerSecond": 100,
                       "pauseInternet": false,

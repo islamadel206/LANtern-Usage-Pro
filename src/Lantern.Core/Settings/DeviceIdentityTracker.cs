@@ -57,8 +57,8 @@ public static class DeviceIdentityTracker
         current is null ||
         (string.IsNullOrWhiteSpace(current.Alias) &&
          string.IsNullOrWhiteSpace(current.LearnedHostName) &&
-         current.DownloadKiloBytesPerSecond == 0 &&
-         current.UploadKiloBytesPerSecond == 0 &&
+         (!current.DownloadLimitEnabled || current.DownloadKiloBytesPerSecond == 0) &&
+         (!current.UploadLimitEnabled || current.UploadKiloBytesPerSecond == 0) &&
          !current.PauseInternet &&
          current.DailyQuotaGb == 0 &&
          current.WeeklyQuotaGb == 0 &&

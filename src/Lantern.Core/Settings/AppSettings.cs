@@ -30,6 +30,12 @@ public sealed class DevicePreferences
 
     public string? LearnedHostName { get; set; }
 
+    /// <summary>True only when a download speed cap was explicitly configured.</summary>
+    public bool DownloadLimitEnabled { get; set; }
+
+    /// <summary>True only when an upload speed cap was explicitly configured.</summary>
+    public bool UploadLimitEnabled { get; set; }
+
     public int DownloadKiloBytesPerSecond { get; set; }
 
     public int UploadKiloBytesPerSecond { get; set; }

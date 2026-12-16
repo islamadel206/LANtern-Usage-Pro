@@ -59,6 +59,37 @@ public sealed class TrafficControlTests
     }
 
     [Fact]
+    public void TrafficPolicy_SettingAnUnlimitedRuleRemovesThePreviousSpeedCap()
+    {
+        const string mac = "00:11:22:33:44:55";
+        var policy = new TrafficPolicy();
+        policy.SetRule(mac, new TrafficRule(false, 10, 0));
+
+        Assert.False(policy.ShouldForward(mac, TrafficDirection.Download, 15_001));
+
+        policy.SetRule(mac, new TrafficRule(false, 0, 0));
+
+        Assert.Equal(new TrafficRule(false, 0, 0), policy.GetRule(mac));
+        Assert.True(policy.ShouldForward(mac, TrafficDirection.Download, 500_000));
+        Assert.True(policy.ShouldForward(mac, TrafficDirection.Upload, 500_000));
+    }
+
+    [Fact]
+    public void TrafficPolicy_SpeedLimitersAreIndependentForEachDeviceAndDirection()
+    {
+        const string firstMac = "00:11:22:33:44:55";
+        const string secondMac = "00:11:22:33:44:66";
+        var policy = new TrafficPolicy();
+        policy.SetRule(firstMac, new TrafficRule(false, 10, 10));
+        policy.SetRule(secondMac, new TrafficRule(false, 20, 20));
+
+        Assert.True(policy.ShouldForward(firstMac, TrafficDirection.Download, 15_000));
+        Assert.False(policy.ShouldForward(firstMac, TrafficDirection.Download, 1));
+        Assert.True(policy.ShouldForward(secondMac, TrafficDirection.Download, 15_001));
+        Assert.True(policy.ShouldForward(firstMac, TrafficDirection.Upload, 15_000));
+    }
+
+    [Fact]
     public void TrafficPolicy_DomainBlocksAreNormalizedAndScopedToOneDevice()
     {
         const string blockedMac = "E2-61-19-0D-BD-54";

@@ -34,6 +34,11 @@ public partial class MainWindow : Window
     private readonly SettingsStore settingsStore = new();
     private readonly UsageStore usageStore = new();
     private readonly SemaphoreSlim identitySaveSync = new(1, 1);
+    private readonly SemaphoreSlim settingsSaveSync = new(1, 1);
+    private readonly object pendingSettingsChangeSync = new();
+    private readonly HashSet<Task> pendingSettingsChanges = [];
+    private Exception? pendingSettingsChangeFailure;
+    private long settingsRevision;
     private readonly Dictionary<string, DeviceUsageViewModel> usageRowIndex =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly UsageChartChoice allDevicesChoice = new(null, "All devices");
@@ -53,6 +58,7 @@ public partial class MainWindow : Window
     private AppSettings settings = new();
     private DateTimeOffset? controlStartedAt;
     private bool operationInProgress;
+    private bool closingInProgress;
     private bool closeAfterStop;
     private bool settingsDirty;
 
@@ -233,14 +239,14 @@ public partial class MainWindow : Window
         }
 
         settings.LastUpdateCheckUtc = checkedAt;
+        MarkSettingsDirty();
         try
         {
             var installedVersion = typeof(MainWindow).Assembly.GetName().Version ?? new Version();
             var available = await updateChecker.CheckAsync(
                 installedVersion,
                 UpdatePlatform.WindowsX64);
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            await SaveSettingsIfDirtyAsync();
             if (available is null)
             {
                 return;
@@ -254,8 +260,8 @@ public partial class MainWindow : Window
             if (prompt.Choice == UpdatePromptChoice.NeverAskAgain)
             {
                 settings.DisableUpdateChecks = true;
-                await settingsStore.SaveAsync(settings);
-                settingsDirty = false;
+                MarkSettingsDirty();
+                await SaveSettingsIfDirtyAsync();
                 return;
             }
 
@@ -618,12 +624,12 @@ public partial class MainWindow : Window
     {
         try
         {
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            MarkSettingsDirty();
+            await SaveSettingsIfDirtyAsync();
             RefreshDomainRulesState();
             DetailStatusText.Text = status;
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             DetailStatusText.Text = exception.Message;
         }
@@ -885,7 +891,7 @@ public partial class MainWindow : Window
                 if (!string.Equals(preferences.LastKnownIp, currentIp, StringComparison.Ordinal))
                 {
                     preferences.LastKnownIp = currentIp;
-                    settingsDirty = true;
+                    MarkSettingsDirty();
                 }
             }
 
@@ -896,7 +902,7 @@ public partial class MainWindow : Window
                     continue;
                 }
 
-                viewModel = new DeviceViewModel(OnDeviceRuleChangedAsync);
+                viewModel = new DeviceViewModel(TrackDeviceRuleChangeAsync);
                 viewModel.Initialize(
                     snapshot,
                     preferences,
@@ -935,6 +941,83 @@ public partial class MainWindow : Window
         DeviceCountText.Text = $"{Devices.Count} device{(Devices.Count == 1 ? string.Empty : "s")}";
     }
 
+    private Task TrackDeviceRuleChangeAsync(DeviceViewModel device) =>
+        TrackPendingSettingsChange(OnDeviceRuleChangedAsync(device));
+
+    private Task TrackUsageDeviceRenameAsync(DeviceUsageViewModel row, string newName) =>
+        TrackPendingSettingsChange(OnUsageDeviceRenamedAsync(row, newName));
+
+    private Task TrackPendingSettingsChange(Task task)
+    {
+        lock (pendingSettingsChangeSync)
+        {
+            pendingSettingsChanges.Add(task);
+        }
+
+        _ = task.ContinueWith(
+            completed =>
+            {
+                lock (pendingSettingsChangeSync)
+                {
+                    pendingSettingsChanges.Remove(completed);
+                    if (completed.IsFaulted)
+                    {
+                        pendingSettingsChangeFailure ??= completed.Exception?.GetBaseException();
+                    }
+                }
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return task;
+    }
+
+    private bool HasPendingSettingsChanges()
+    {
+        lock (pendingSettingsChangeSync)
+        {
+            return pendingSettingsChanges.Count > 0 || pendingSettingsChangeFailure is not null;
+        }
+    }
+
+    private async Task FlushPendingSettingsChangesAsync()
+    {
+        while (true)
+        {
+            Task[] pending;
+            Exception? failure = null;
+            lock (pendingSettingsChangeSync)
+            {
+                pending = pendingSettingsChanges.ToArray();
+                if (pending.Length == 0)
+                {
+                    failure = pendingSettingsChangeFailure;
+                    pendingSettingsChangeFailure = null;
+                }
+            }
+
+            if (pending.Length == 0)
+            {
+                if (failure is not null)
+                {
+                    throw new InvalidOperationException(
+                        "A device settings update did not complete successfully.",
+                        failure);
+                }
+
+                return;
+            }
+
+            await Task.WhenAll(pending);
+        }
+    }
+
+    private void MarkSettingsDirty()
+    {
+        settingsDirty = true;
+        settingsRevision++;
+    }
+
     private async Task OnDeviceRuleChangedAsync(DeviceViewModel device)
     {
         if (!device.CanControl)
@@ -950,7 +1033,11 @@ public partial class MainWindow : Window
                 device.DownloadLimit,
                 device.UploadLimit)
             .ForForwardingMode();
+        var downloadLimitEnabled = rule.DownloadKiloBytesPerSecond > 0;
+        var uploadLimitEnabled = rule.UploadKiloBytesPerSecond > 0;
         var ruleChanged =
+            preferences.DownloadLimitEnabled != downloadLimitEnabled ||
+            preferences.UploadLimitEnabled != uploadLimitEnabled ||
             preferences.DownloadKiloBytesPerSecond != rule.DownloadKiloBytesPerSecond ||
             preferences.UploadKiloBytesPerSecond != rule.UploadKiloBytesPerSecond ||
             preferences.PauseInternet != rule.PauseInternet;
@@ -958,10 +1045,13 @@ public partial class MainWindow : Window
             preferences.Alias,
             device.Alias,
             StringComparison.Ordinal);
+        preferences.DownloadLimitEnabled = downloadLimitEnabled;
+        preferences.UploadLimitEnabled = uploadLimitEnabled;
         preferences.DownloadKiloBytesPerSecond = rule.DownloadKiloBytesPerSecond;
         preferences.UploadKiloBytesPerSecond = rule.UploadKiloBytesPerSecond;
         preferences.PauseInternet = rule.PauseInternet;
         preferences.Alias = device.Alias;
+        MarkSettingsDirty();
 
         try
         {
@@ -970,8 +1060,7 @@ public partial class MainWindow : Window
                 await engine.ApplyRuleAsync(device.MacKey, rule);
             }
 
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            await SaveSettingsIfDirtyAsync();
             await Dispatcher.InvokeAsync(
                 () =>
                 {
@@ -985,7 +1074,7 @@ public partial class MainWindow : Window
                 });
         }
         catch (Exception exception) when (
-            exception is IOException or InvalidOperationException)
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             await Dispatcher.InvokeAsync(() => DetailStatusText.Text = exception.Message);
         }
@@ -999,8 +1088,8 @@ public partial class MainWindow : Window
                 pair.Key,
                 new TrafficRule(
                     pair.Value.PauseInternet,
-                    pair.Value.DownloadKiloBytesPerSecond,
-                    pair.Value.UploadKiloBytesPerSecond)
+                    pair.Value.DownloadLimitEnabled ? pair.Value.DownloadKiloBytesPerSecond : 0,
+                    pair.Value.UploadLimitEnabled ? pair.Value.UploadKiloBytesPerSecond : 0)
                     .ForForwardingMode());
         }
 
@@ -1064,17 +1153,17 @@ public partial class MainWindow : Window
 
         settings.WeekStartsOn = weekStart;
         settings.MonthlyResetDay = resetDay;
+        MarkSettingsDirty();
         policy.Usage.SetCalendar(new UsageCalendar(weekStart, resetDay));
         RefreshUsagePage();
-        _ = SaveSettingsQuietlyAsync();
+        _ = TrackPendingSettingsChange(SaveSettingsQuietlyAsync());
     }
 
     private async Task SaveSettingsQuietlyAsync()
     {
         try
         {
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            await SaveSettingsIfDirtyAsync();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -1099,10 +1188,10 @@ public partial class MainWindow : Window
         preferences.QuotaThrottleKiloBytesPerSecond = row.ThrottleKiloBytesPerSecond;
         policy.SetQuota(row.MacKey, preferences.ToQuotaRule());
         row.Update(policy.Usage.GetProgress(row.MacKey));
+        MarkSettingsDirty();
         try
         {
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            await SaveSettingsIfDirtyAsync();
             DetailStatusText.Text = $"Quota saved for {row.DisplayName}.";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -1143,7 +1232,7 @@ public partial class MainWindow : Window
                 var row = new DeviceUsageViewModel(
                     key,
                     OnUsageQuotaChangedAsync,
-                    OnUsageDeviceRenamedAsync);
+                    TrackUsageDeviceRenameAsync);
                 settings.Devices.TryGetValue(key, out var saved);
                 row.LoadQuota(
                     saved?.DailyQuotaGb ?? 0,
@@ -1212,6 +1301,7 @@ public partial class MainWindow : Window
             ? existing
             : settings.Devices[row.MacKey] = new DevicePreferences();
         preferences.Alias = newName;
+        MarkSettingsDirty();
         await SaveSettingsQuietlyAsync();
     }
 
@@ -1311,8 +1401,23 @@ public partial class MainWindow : Window
             return;
         }
 
-        await settingsStore.SaveAsync(settings);
-        settingsDirty = false;
+        await settingsSaveSync.WaitAsync();
+        try
+        {
+            while (settingsDirty)
+            {
+                var revision = settingsRevision;
+                await settingsStore.SaveAsync(settings);
+                if (revision == settingsRevision)
+                {
+                    settingsDirty = false;
+                }
+            }
+        }
+        finally
+        {
+            settingsSaveSync.Release();
+        }
     }
 
     private void Engine_OnStatusChanged(object? sender, string message)
@@ -1358,7 +1463,8 @@ public partial class MainWindow : Window
         DeviceIdentityLearnedEventArgs eventArgs)
     {
         _ = Dispatcher
-            .InvokeAsync(() => PersistLearnedIdentityAsync(eventArgs))
+            .InvokeAsync(() =>
+                TrackPendingSettingsChange(PersistLearnedIdentityAsync(eventArgs)))
             .Task
             .Unwrap();
     }
@@ -1390,19 +1496,23 @@ public partial class MainWindow : Window
 
             var rule = new TrafficRule(
                     identity.Preferences.PauseInternet,
-                    identity.Preferences.DownloadKiloBytesPerSecond,
-                    identity.Preferences.UploadKiloBytesPerSecond)
+                    identity.Preferences.DownloadLimitEnabled
+                        ? identity.Preferences.DownloadKiloBytesPerSecond
+                        : 0,
+                    identity.Preferences.UploadLimitEnabled
+                        ? identity.Preferences.UploadKiloBytesPerSecond
+                        : 0)
                 .ForForwardingMode();
             await engine.ApplyRuleAsync(identity.MacKey, rule);
             UpdateKnownDeviceHints();
-            await settingsStore.SaveAsync(settings);
-            settingsDirty = false;
+            MarkSettingsDirty();
+            await SaveSettingsIfDirtyAsync();
             DetailStatusText.Text = identity.PreviousMacKey is null
                 ? $"Remembered {eventArgs.HostName}."
                 : $"Recognized {eventArgs.HostName} after its private MAC changed.";
         }
         catch (Exception exception) when (
-            exception is IOException or InvalidOperationException)
+            exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             DetailStatusText.Text = exception.Message;
         }
@@ -1414,23 +1524,141 @@ public partial class MainWindow : Window
 
     private async void MainWindow_OnClosing(object? sender, CancelEventArgs eventArgs)
     {
-        if (closeAfterStop || !engine.IsRunning)
+        if (closeAfterStop)
+        {
+            return;
+        }
+
+        if (Keyboard.FocusedElement is TextBox editor)
+        {
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
+        if (!engine.IsRunning && !settingsDirty && !HasPendingSettingsChanges())
         {
             return;
         }
 
         eventArgs.Cancel = true;
+        if (closingInProgress)
+        {
+            return;
+        }
+
+        if (operationInProgress)
+        {
+            DetailStatusText.Text = "Wait for the current network operation to finish before closing.";
+            return;
+        }
+
+        closingInProgress = true;
         IsEnabled = false;
         try
         {
-            await StopEngineAsync();
+            if (engine.IsRunning)
+            {
+                await StopEngineAsync();
+            }
+
             await engine.DisposeAsync();
-        }
-        finally
-        {
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await FlushPendingSettingsChangesAsync();
+            await SaveSettingsIfDirtyAsync();
+            await SaveUsageNowAsync();
+
             closeAfterStop = true;
             Close();
         }
+        catch (Exception exception)
+        {
+            closingInProgress = false;
+            IsEnabled = true;
+            DetailStatusText.Text = $"Could not finish saving settings: {exception.Message}";
+            MessageBox.Show(
+                this,
+                "LANtern Control could not finish saving your device settings. The window was kept open so you can retry.",
+                "Settings were not fully saved",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void DeviceNameEditor_OnLostFocus(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is TextBox editor)
+        {
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+    }
+
+    private void LimitStepButton_OnClick(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not Button button ||
+            button.Tag is not string action ||
+            button.DataContext is not DeviceViewModel device ||
+            !device.CanControl)
+        {
+            return;
+        }
+
+        var cell = FindAncestor<DataGridCell>(button);
+        if (cell is not null && FindVisualChild<TextBox>(cell) is { } editor)
+        {
+            editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        }
+
+        const double step = 0.5D;
+        switch (action)
+        {
+            case "DownloadUp":
+                device.DownloadLimitMegabytesPerSecond += step;
+                break;
+            case "DownloadDown":
+                device.DownloadLimitMegabytesPerSecond =
+                    Math.Max(0, device.DownloadLimitMegabytesPerSecond - step);
+                break;
+            case "UploadUp":
+                device.UploadLimitMegabytesPerSecond += step;
+                break;
+            case "UploadDown":
+                device.UploadLimitMegabytesPerSecond =
+                    Math.Max(0, device.UploadLimitMegabytesPerSecond - step);
+                break;
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? node)
+        where T : DependencyObject
+    {
+        for (; node is not null; node = GetParentNode(node))
+        {
+            if (node is T match)
+            {
+                return match;
+            }
+        }
+
+        return null;
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindVisualChild<T>(child) is { } nested)
+            {
+                return nested;
+            }
+        }
+
+        return null;
     }
 
     private void UpdateButtons()

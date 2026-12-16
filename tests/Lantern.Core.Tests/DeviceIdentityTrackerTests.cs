@@ -15,6 +15,7 @@ public sealed class DeviceIdentityTrackerTests
                 {
                     Alias = "Omar's phone",
                     LearnedHostName = "POCO-F6",
+                    DownloadLimitEnabled = true,
                     DownloadKiloBytesPerSecond = 100,
                     LastKnownIp = "192.168.31.213",
                 },

@@ -240,7 +240,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="LimitEditorBorderStyle" TargetType="Border">
-            <Setter Property="Width" Value="128" />
+            <Setter Property="Width" Value="142" />
             <Setter Property="Height" Value="38" />
             <Setter Property="Background" Value="{StaticResource InputBackground}" />
             <Setter Property="BorderBrush" Value="{StaticResource Border}" />
@@ -270,6 +270,48 @@
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="Stretch" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LimitStepButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
+            <Setter Property="FontSize" Value="8" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="StepSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="StepSurface"
+                                        Property="Background"
+                                        Value="{StaticResource SurfaceHover}" />
+                                <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="StepSurface"
+                                        Property="Background"
+                                        Value="{StaticResource AccentDark}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -2000,7 +2042,8 @@
                                                                  IsEnabled="{Binding CanControl}"
                                                                  VerticalContentAlignment="Center"
                                                                  Text="{Binding EditableName, UpdateSourceTrigger=PropertyChanged, Delay=350}"
-                                                                 ToolTip="Click to rename this device" />
+                                                                 ToolTip="Click to rename this device"
+                                                                 LostFocus="DeviceNameEditor_OnLostFocus" />
                                                         <StackPanel x:Name="DeviceMetadata"
                                                                     Margin="0"
                                                                     Orientation="Horizontal">
@@ -2045,20 +2088,38 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="1" />
                                                             <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="20" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                  ToolTip="0 means unlimited; live two-way monitoring remains active"
-                                                                 Text="{Binding DownloadLimit, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
+                                                                 ToolTip="Enter MB/s. 0 means full available speed with no cap."
+                                                                 Text="{Binding DownloadLimitMegabytesPerSecond, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
-                                                        <TextBlock Grid.Column="2"
-                                                                   Margin="7,0,8,0"
+                                                        <TextBlock x:Name="LimitUnitText"
+                                                                   Grid.Column="2"
+                                                                   Margin="5,0,5,0"
                                                                    VerticalAlignment="Center"
-                                                                   Text="KB/s"
+                                                                   Text="MB/s"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
+                                                        <StackPanel Grid.Column="3"
+                                                                    Margin="0,2,2,2"
+                                                                    VerticalAlignment="Center">
+                                                            <Button x:Name="LimitStepUpButton"
+                                                                    Style="{StaticResource LimitStepButtonStyle}"
+                                                                    Tag="DownloadUp"
+                                                                    ToolTip="Increase by 0.5 MB/s"
+                                                                    Content="▲"
+                                                                    Click="LimitStepButton_OnClick" />
+                                                            <Button x:Name="LimitStepDownButton"
+                                                                    Style="{StaticResource LimitStepButtonStyle}"
+                                                                    Tag="DownloadDown"
+                                                                    ToolTip="Decrease by 0.5 MB/s"
+                                                                    Content="▼"
+                                                                    Click="LimitStepButton_OnClick" />
+                                                        </StackPanel>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -2076,20 +2137,38 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="1" />
                                                             <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="20" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                  ToolTip="0 means unlimited; live two-way monitoring remains active"
-                                                                 Text="{Binding UploadLimit, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
+                                                                 ToolTip="Enter MB/s. 0 means full available speed with no cap."
+                                                                 Text="{Binding UploadLimitMegabytesPerSecond, StringFormat={}{0:0.##}, UpdateSourceTrigger=PropertyChanged, Delay=350}" />
                                                         <Border Grid.Column="1"
                                                                 Margin="0,7"
                                                                 Background="{StaticResource Border}" />
-                                                        <TextBlock Grid.Column="2"
-                                                                   Margin="7,0,8,0"
+                                                        <TextBlock x:Name="LimitUnitText"
+                                                                   Grid.Column="2"
+                                                                   Margin="5,0,5,0"
                                                                    VerticalAlignment="Center"
-                                                                   Text="KB/s"
+                                                                   Text="MB/s"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
+                                                        <StackPanel Grid.Column="3"
+                                                                    Margin="0,2,2,2"
+                                                                    VerticalAlignment="Center">
+                                                            <Button x:Name="LimitStepUpButton"
+                                                                    Style="{StaticResource LimitStepButtonStyle}"
+                                                                    Tag="UploadUp"
+                                                                    ToolTip="Increase by 0.5 MB/s"
+                                                                    Content="▲"
+                                                                    Click="LimitStepButton_OnClick" />
+                                                            <Button x:Name="LimitStepDownButton"
+                                                                    Style="{StaticResource LimitStepButtonStyle}"
+                                                                    Tag="UploadDown"
+                                                                    ToolTip="Decrease by 0.5 MB/s"
+                                                                    Content="▼"
+                                                                    Click="LimitStepButton_OnClick" />
+                                                        </StackPanel>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>

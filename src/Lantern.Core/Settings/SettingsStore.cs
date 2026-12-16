@@ -64,6 +64,7 @@ public sealed class SettingsStore
         await saveLock.WaitAsync(cancellationToken);
         try
         {
+            var snapshot = JsonSerializer.SerializeToUtf8Bytes(Normalize(settings), JsonOptions);
             Directory.CreateDirectory(directory);
             var temporaryPath = Path.Combine(directory, $"settings-{Guid.NewGuid():N}.tmp");
             var backupTemporaryPath = Path.Combine(
@@ -79,11 +80,7 @@ public sealed class SettingsStore
                     bufferSize: 4096,
                     useAsync: true))
                 {
-                    await JsonSerializer.SerializeAsync(
-                        stream,
-                        Normalize(settings),
-                        JsonOptions,
-                        cancellationToken);
+                    await stream.WriteAsync(snapshot.AsMemory(), cancellationToken);
                     await stream.FlushAsync(cancellationToken);
                 }
 
@@ -181,6 +178,10 @@ public sealed class SettingsStore
                 continue;
             }
 
+            var downloadLimitEnabled =
+                pair.Value.DownloadLimitEnabled && pair.Value.DownloadKiloBytesPerSecond > 0;
+            var uploadLimitEnabled =
+                pair.Value.UploadLimitEnabled && pair.Value.UploadKiloBytesPerSecond > 0;
             normalized.Devices[mac] = new DevicePreferences
             {
                 Alias = string.IsNullOrWhiteSpace(pair.Value.Alias)
@@ -189,12 +190,14 @@ public sealed class SettingsStore
                 LearnedHostName = string.IsNullOrWhiteSpace(pair.Value.LearnedHostName)
                     ? null
                     : pair.Value.LearnedHostName.Trim(),
-                DownloadKiloBytesPerSecond = Math.Max(
-                    0,
-                    pair.Value.DownloadKiloBytesPerSecond),
-                UploadKiloBytesPerSecond = Math.Max(
-                    0,
-                    pair.Value.UploadKiloBytesPerSecond),
+                DownloadLimitEnabled = downloadLimitEnabled,
+                UploadLimitEnabled = uploadLimitEnabled,
+                DownloadKiloBytesPerSecond = downloadLimitEnabled
+                    ? Math.Max(0, pair.Value.DownloadKiloBytesPerSecond)
+                    : 0,
+                UploadKiloBytesPerSecond = uploadLimitEnabled
+                    ? Math.Max(0, pair.Value.UploadKiloBytesPerSecond)
+                    : 0,
                 PauseInternet = pair.Value.PauseInternet,
                 LastKnownIp = NormalizeIpv4(pair.Value.LastKnownIp),
                 DailyQuotaGb = NormalizeGb(pair.Value.DailyQuotaGb),

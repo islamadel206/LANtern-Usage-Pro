@@ -49,7 +49,16 @@ public sealed class TrafficPolicy
     public void SetRule(string macAddress, TrafficRule rule)
     {
         var normalized = rule.Normalize();
-        rules[NormalizeMac(macAddress)] = new DeviceLimiters(
+        var key = NormalizeMac(macAddress);
+        if (!normalized.PauseInternet &&
+            normalized.DownloadKiloBytesPerSecond == 0 &&
+            normalized.UploadKiloBytesPerSecond == 0)
+        {
+            rules.TryRemove(key, out _);
+            return;
+        }
+
+        rules[key] = new DeviceLimiters(
             normalized,
             new TokenBucket(normalized.DownloadKiloBytesPerSecond * 1_000D, clockSeconds),
             new TokenBucket(normalized.UploadKiloBytesPerSecond * 1_000D, clockSeconds));
