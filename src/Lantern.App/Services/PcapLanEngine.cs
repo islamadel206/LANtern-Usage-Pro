@@ -47,6 +47,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
     private SendQueue? forwardingSendQueue;
     private long forwardingQueueStartedAt;
     private readonly object forwardingQueueSync = new();
+    private readonly ForwardingPacer forwardingPacer = new();
 
     public PcapLanEngine(DeviceRegistry registry, TrafficPolicy policy)
     {
@@ -150,12 +151,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 DateTimeOffset.UtcNow,
                 "Gateway");
 
+            forwardingPacer.Clear();
             frameRouter = new FrameRouter(
                 adapter.LocalMac,
                 adapter.LocalAddress,
                 gatewayMac,
                 clients,
-                policy);
+                policy,
+                enforceRateLimits: false,
+                recordUsageImmediately: false);
 
             RaiseStatus("Loading devices already observed by Windows…");
             engineCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -164,7 +168,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 TaskCreationOptions.RunContinuationsAsynchronously);
             var forwardingTask = Task.Run(
                 () => RunForwardingLoop(engineCancellation.Token, forwarderStarted));
-            backgroundTask = forwardingTask;
+            var pacingTask = Task.Run(
+                () => RunPacedForwardingLoop(engineCancellation.Token));
+            backgroundTask = Task.WhenAll(forwardingTask, pacingTask);
             await forwarderStarted.Task.WaitAsync(
                 TimeSpan.FromSeconds(2),
                 cancellationToken);
@@ -174,6 +180,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             PoisonClients();
             backgroundTask = Task.WhenAll(
                 forwardingTask,
+                pacingTask,
                 RunMaintenanceAsync(engineCancellation.Token));
             const string activeMessage =
                 "Live monitoring active — 0 KB/s is unlimited and remains visible.";
@@ -403,6 +410,7 @@ public sealed class PcapLanEngine : IAsyncDisposable
             }
 
             restoring = true;
+            forwardingPacer.Clear();
             try
             {
                 await ForwardingShutdown.RunAsync(
@@ -467,11 +475,14 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         var clients = clientMappings.Mappings;
         var previousTargets = policy.GetInterceptionTargets(macAddress);
-        policy.SetRule(macAddress, rule.Normalize());
+        var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
+        policy.SetRule(normalizedMac, rule.Normalize());
+        // Pending packets were scheduled with the previous cap. Drop only this
+        // device's stale queue so the new rule takes effect immediately.
+        forwardingPacer.ClearDevice(normalizedMac);
         var currentTargets = policy.GetInterceptionTargets(macAddress);
         if (controlling)
         {
-            var normalizedMac = TrafficPolicy.NormalizeMac(macAddress);
             foreach (var client in clients)
             {
                 if (string.Equals(
@@ -593,14 +604,68 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     result.BlockedByDomain));
         }
 
-        if (result.Action == FrameAction.Forward && result.Frame is not null)
+        if (result.Action == FrameAction.Forward &&
+            result.Frame is not null &&
+            result.ClientMac is not null &&
+            result.Direction is { } direction)
         {
-            SendForwardingPacket(result.Frame);
+            var deviceKey = TrafficPolicy.NormalizeMac(result.ClientMac.ToString());
+            var rule = policy.GetRule(deviceKey);
+            var kiloBytesPerSecond = direction == TrafficDirection.Download
+                ? rule.DownloadKiloBytesPerSecond
+                : rule.UploadKiloBytesPerSecond;
+
+            if (kiloBytesPerSecond > 0)
+            {
+                if (!forwardingPacer.TryEnqueue(
+                        deviceKey,
+                        direction,
+                        kiloBytesPerSecond,
+                        result.Frame))
+                {
+                    Interlocked.Increment(ref droppedPacketCount);
+                    return;
+                }
+            }
+            else
+            {
+                SendForwardingPacket(result.Frame);
+            }
+
+            // Account only after the paced queue accepted the frame (or the
+            // unrestricted forwarding path accepted it). Quotas see this update
+            // before the next packet is inspected.
+            policy.Usage.Record(
+                deviceKey,
+                direction,
+                Math.Max(0, result.MeteredByteCount));
             Interlocked.Increment(ref forwardedPacketCount);
         }
         else if (result.Action == FrameAction.Drop)
         {
             Interlocked.Increment(ref droppedPacketCount);
+        }
+    }
+
+    private async Task RunPacedForwardingLoop(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await forwardingPacer.RunAsync(
+                bytes =>
+                {
+                    if (controlling && !restoring)
+                    {
+                        SendForwardingPacket(bytes);
+                        Interlocked.Increment(ref forwardedPacketCount);
+                    }
+                },
+                () => restoring || !controlling,
+                cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            HandleBackgroundFailure("Paced forwarding failed", exception);
         }
     }
 
@@ -926,6 +991,9 @@ public sealed class PcapLanEngine : IAsyncDisposable
 
     private async Task RestoreArpAsync()
     {
+        // No queued client traffic may race with the corrective ARP announcements.
+        forwardingPacer.Clear();
+
         // Drain already-approved data frames before restoring the real ARP path.
         // If a batch send fails, still continue with corrective ARP announcements.
         try
