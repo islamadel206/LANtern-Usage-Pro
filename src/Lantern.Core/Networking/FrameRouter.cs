@@ -31,6 +31,7 @@ public sealed class FrameRouter
     private readonly TrafficPolicy policy;
     private readonly bool enforceRateLimits;
     private readonly bool recordUsageImmediately;
+    private readonly bool deferQuotaEnforcement;
     private readonly ConcurrentDictionary<IPAddress, PhysicalAddress> clients;
     private readonly ConcurrentDictionary<ObservedFlowKey, string> observedFlowDomains = [];
 
@@ -41,7 +42,8 @@ public sealed class FrameRouter
         IReadOnlyDictionary<IPAddress, PhysicalAddress> clients,
         TrafficPolicy policy,
         bool enforceRateLimits = true,
-        bool recordUsageImmediately = true)
+        bool recordUsageImmediately = true,
+        bool deferQuotaEnforcement = false)
     {
         this.localMac = localMac;
         this.localIp = localIp;
@@ -49,6 +51,7 @@ public sealed class FrameRouter
         this.policy = policy;
         this.enforceRateLimits = enforceRateLimits;
         this.recordUsageImmediately = recordUsageImmediately;
+        this.deferQuotaEnforcement = deferQuotaEnforcement;
         this.clients = new ConcurrentDictionary<IPAddress, PhysicalAddress>(clients);
     }
 
@@ -183,10 +186,12 @@ public sealed class FrameRouter
                 BlockedByDomain: true);
         }
 
+        var rule = policy.GetRule(clientMac.ToString());
         var shouldForward = enforceRateLimits
             ? policy.ShouldForward(clientMac.ToString(), direction, frame.Length)
-            : !policy.GetRule(clientMac.ToString()).PauseInternet &&
-              policy.ShouldForwardUnderQuota(clientMac.ToString(), direction, frame.Length);
+            : !rule.PauseInternet &&
+              (deferQuotaEnforcement ||
+               policy.ShouldForwardUnderQuota(clientMac.ToString(), direction, frame.Length));
         if (!shouldForward)
         {
             return new FrameRouteResult(
