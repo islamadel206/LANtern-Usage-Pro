@@ -142,7 +142,7 @@
         </Border>
 
         <TextBlock Grid.Row="3" Margin="2,12,2,0"
-                   Text="A limit of 0 means unlimited. The controller device and gateway are protected from traffic rules."
+                   Text="Limits are entered in Mbps; 0 means unlimited. The controller device and gateway are protected from traffic rules."
                    Foreground="{StaticResource SecondaryText}" FontSize="10" TextWrapping="Wrap"/>
     </Grid>
 </Window>
