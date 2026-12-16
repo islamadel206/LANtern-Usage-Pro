@@ -275,8 +275,8 @@
             </Setter>
         </Style>
         <Style x:Key="LimitStepButtonStyle" TargetType="RepeatButton">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="17" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="14" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
@@ -1930,19 +1930,55 @@
                                                                     <Grid.ColumnDefinitions>
                                                                         <ColumnDefinition Width="Auto" />
                                                                         <ColumnDefinition Width="*" />
-                                                                        <ColumnDefinition Width="Auto" />
                                                                     </Grid.ColumnDefinitions>
                                                                     <TextBlock VerticalAlignment="Center" Text="Limit" Foreground="{StaticResource SecondaryText}" FontSize="11" />
                                                                     <Border Grid.Column="1"
-                                                                            Width="Auto"
+                                                                            Width="142"
                                                                             Height="32"
-                                                                            Margin="8,0,6,0"
+                                                                            Margin="8,0,0,0"
                                                                             Style="{StaticResource LimitEditorBorderStyle}">
-                                                                        <TextBox Style="{StaticResource CompactLimitTextBoxStyle}"
-                                                                                 ToolTip="Allowance in GB (download + upload). 0 means no limit."
-                                                                                 Text="{Binding QuotaGb, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="*" />
+                                                                                <ColumnDefinition Width="Auto" />
+                                                                                <ColumnDefinition Width="24" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBox x:Name="QuotaGbEditor"
+                                                                                     Style="{StaticResource CompactLimitTextBoxStyle}"
+                                                                                     ToolTip="Allowance in GB. Arrow steps adapt: 0.1 GB, 1 GB, then 10 GB."
+                                                                                     Text="{Binding QuotaGb, StringFormat={}{0:0.##}, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                                                                            <TextBlock Grid.Column="1"
+                                                                                       Margin="2,0,5,0"
+                                                                                       VerticalAlignment="Center"
+                                                                                       Text="GB"
+                                                                                       Foreground="{StaticResource SecondaryText}"
+                                                                                       FontSize="10" />
+                                                                            <Border x:Name="QuotaStepperSurface"
+                                                                                    Grid.Column="2"
+                                                                                    Width="22"
+                                                                                    Margin="0,2,2,2"
+                                                                                    VerticalAlignment="Stretch"
+                                                                                    CornerRadius="5"
+                                                                                    Background="{StaticResource InputBackground}"
+                                                                                    BorderBrush="{StaticResource Border}"
+                                                                                    BorderThickness="1">
+                                                                                <StackPanel VerticalAlignment="Center">
+                                                                                    <RepeatButton x:Name="QuotaStepUpButton"
+                                                                                                  Style="{StaticResource LimitStepButtonStyle}"
+                                                                                                  Tag="Up"
+                                                                                                  ToolTip="Increase quota"
+                                                                                                  Content="M1,5 L5,1 L9,5"
+                                                                                                  Click="QuotaStepButton_OnClick" />
+                                                                                    <RepeatButton x:Name="QuotaStepDownButton"
+                                                                                                  Style="{StaticResource LimitStepButtonStyle}"
+                                                                                                  Tag="Down"
+                                                                                                  ToolTip="Decrease quota"
+                                                                                                  Content="M1,1 L5,5 L9,1"
+                                                                                                  Click="QuotaStepButton_OnClick" />
+                                                                                </StackPanel>
+                                                                            </Border>
+                                                                        </Grid>
                                                                     </Border>
-                                                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="GB" Foreground="{StaticResource SecondaryText}" FontSize="11" />
                                                                 </Grid>
                                                             </StackPanel>
                                                         </Border>
@@ -1969,7 +2005,7 @@
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="1" />
                                                                 <ColumnDefinition Width="Auto" />
-                                                                <ColumnDefinition Width="20" />
+                                                                <ColumnDefinition Width="24" />
                                                             </Grid.ColumnDefinitions>
                                                             <TextBox x:Name="ThrottleLimitEditor"
                                                                      Style="{StaticResource CompactLimitTextBoxStyle}"
@@ -1983,20 +2019,30 @@
                                                                        Text="{Binding ThrottleSpeedUnit}"
                                                                        Foreground="{StaticResource SecondaryText}"
                                                                        FontSize="10" />
-                                                            <StackPanel Grid.Column="3" Margin="0,2,2,2" VerticalAlignment="Center">
-                                                                <RepeatButton x:Name="QuotaSpeedStepUpButton"
-                                                                        Style="{StaticResource LimitStepButtonStyle}"
-                                                                        Tag="Up"
-                                                                        ToolTip="Increase speed"
-                                                                        Content="M1,5 L5,1 L9,5"
-                                                                        Click="QuotaThrottleStepButton_OnClick" />
-                                                                <RepeatButton x:Name="QuotaSpeedStepDownButton"
-                                                                        Style="{StaticResource LimitStepButtonStyle}"
-                                                                        Tag="Down"
-                                                                        ToolTip="Decrease speed"
-                                                                        Content="M1,1 L5,5 L9,1"
-                                                                        Click="QuotaThrottleStepButton_OnClick" />
-                                                            </StackPanel>
+                                                            <Border x:Name="QuotaSpeedStepperSurface"
+                                                                    Grid.Column="3"
+                                                                    Width="22"
+                                                                    Margin="0,2,2,2"
+                                                                    VerticalAlignment="Stretch"
+                                                                    CornerRadius="5"
+                                                                    Background="{StaticResource InputBackground}"
+                                                                    BorderBrush="{StaticResource Border}"
+                                                                    BorderThickness="1">
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <RepeatButton x:Name="QuotaSpeedStepUpButton"
+                                                                                  Style="{StaticResource LimitStepButtonStyle}"
+                                                                                  Tag="Up"
+                                                                                  ToolTip="Increase speed (adaptive step)"
+                                                                                  Content="M1,5 L5,1 L9,5"
+                                                                                  Click="QuotaThrottleStepButton_OnClick" />
+                                                                    <RepeatButton x:Name="QuotaSpeedStepDownButton"
+                                                                                  Style="{StaticResource LimitStepButtonStyle}"
+                                                                                  Tag="Down"
+                                                                                  ToolTip="Decrease speed (adaptive step)"
+                                                                                  Content="M1,1 L5,5 L9,1"
+                                                                                  Click="QuotaThrottleStepButton_OnClick" />
+                                                                </StackPanel>
+                                                            </Border>
                                                         </Grid>
                                                     </Border>
                                                 </StackPanel>
@@ -2152,7 +2198,7 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="1" />
                                                             <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="20" />
+                                                            <ColumnDefinition Width="24" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
@@ -2168,22 +2214,30 @@
                                                                    Text="{Binding DownloadLimitUnit}"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
-                                                        <StackPanel Grid.Column="3"
-                                                                    Margin="0,2,2,2"
-                                                                    VerticalAlignment="Center">
-                                                            <RepeatButton x:Name="LimitStepUpButton"
-                                                                    Style="{StaticResource LimitStepButtonStyle}"
-                                                                    Tag="DownloadUp"
-                                                                    ToolTip="Increase speed"
-                                                                    Content="M1,5 L5,1 L9,5"
-                                                                    Click="LimitStepButton_OnClick" />
-                                                            <RepeatButton x:Name="LimitStepDownButton"
-                                                                    Style="{StaticResource LimitStepButtonStyle}"
-                                                                    Tag="DownloadDown"
-                                                                    ToolTip="Decrease speed"
-                                                                    Content="M1,1 L5,5 L9,1"
-                                                                    Click="LimitStepButton_OnClick" />
-                                                        </StackPanel>
+                                                        <Border x:Name="LimitStepperSurface"
+                                                                Grid.Column="3"
+                                                                Width="22"
+                                                                Margin="0,2,2,2"
+                                                                VerticalAlignment="Stretch"
+                                                                CornerRadius="5"
+                                                                Background="{StaticResource InputBackground}"
+                                                                BorderBrush="{StaticResource Border}"
+                                                                BorderThickness="1">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <RepeatButton x:Name="LimitStepUpButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="DownloadUp"
+                                                                              ToolTip="Increase speed (adaptive step)"
+                                                                              Content="M1,5 L5,1 L9,5"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                                <RepeatButton x:Name="LimitStepDownButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="DownloadDown"
+                                                                              ToolTip="Decrease speed (adaptive step)"
+                                                                              Content="M1,1 L5,5 L9,1"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                            </StackPanel>
+                                                        </Border>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
@@ -2201,7 +2255,7 @@
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="1" />
                                                             <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="20" />
+                                                            <ColumnDefinition Width="24" />
                                                         </Grid.ColumnDefinitions>
                                                         <TextBox x:Name="LimitEditor"
                                                                  Style="{StaticResource CompactLimitTextBoxStyle}"
@@ -2217,22 +2271,30 @@
                                                                    Text="{Binding UploadLimitUnit}"
                                                                    Foreground="{StaticResource SecondaryText}"
                                                                    FontSize="10" />
-                                                        <StackPanel Grid.Column="3"
-                                                                    Margin="0,2,2,2"
-                                                                    VerticalAlignment="Center">
-                                                            <RepeatButton x:Name="LimitStepUpButton"
-                                                                    Style="{StaticResource LimitStepButtonStyle}"
-                                                                    Tag="UploadUp"
-                                                                    ToolTip="Increase by 0.5 MB/s"
-                                                                    Content="M1,5 L5,1 L9,5"
-                                                                    Click="LimitStepButton_OnClick" />
-                                                            <RepeatButton x:Name="LimitStepDownButton"
-                                                                    Style="{StaticResource LimitStepButtonStyle}"
-                                                                    Tag="UploadDown"
-                                                                    ToolTip="Decrease by 0.5 MB/s"
-                                                                    Content="M1,1 L5,5 L9,1"
-                                                                    Click="LimitStepButton_OnClick" />
-                                                        </StackPanel>
+                                                        <Border x:Name="LimitStepperSurface"
+                                                                Grid.Column="3"
+                                                                Width="22"
+                                                                Margin="0,2,2,2"
+                                                                VerticalAlignment="Stretch"
+                                                                CornerRadius="5"
+                                                                Background="{StaticResource InputBackground}"
+                                                                BorderBrush="{StaticResource Border}"
+                                                                BorderThickness="1">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <RepeatButton x:Name="LimitStepUpButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="UploadUp"
+                                                                              ToolTip="Increase speed (adaptive step)"
+                                                                              Content="M1,5 L5,1 L9,5"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                                <RepeatButton x:Name="LimitStepDownButton"
+                                                                              Style="{StaticResource LimitStepButtonStyle}"
+                                                                              Tag="UploadDown"
+                                                                              ToolTip="Decrease speed (adaptive step)"
+                                                                              Content="M1,1 L5,5 L9,1"
+                                                                              Click="LimitStepButton_OnClick" />
+                                                            </StackPanel>
+                                                        </Border>
                                                     </Grid>
                                                 </Border>
                                             </DataTemplate>
