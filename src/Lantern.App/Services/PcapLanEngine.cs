@@ -132,13 +132,14 @@ public sealed class PcapLanEngine : IAsyncDisposable
                 captureDevice.Interface ??
                 throw new InvalidOperationException("The capture adapter has no interface."));
             forwardingDevice.Open(PcapCaptureConfiguration.CreateForForwarding());
-            forwardingDevice.Filter = ForwardingCaptureFilter.ForAdapter(adapter.LocalMac);
+            var forwardingFilter = ForwardingCaptureFilter.ForAdapter(adapter.LocalMac);
+            forwardingDevice.Filter = forwardingFilter;
             DriverName = captureDevice.Description ?? captureDevice.Name;
             EngineDiagnostics.WriteMessage(
                 "Forwarding configuration",
                 $"Adapter: {DriverName}{Environment.NewLine}" +
                 $"MAC: {adapter.LocalMac}{Environment.NewLine}" +
-                $"Capture filter: {forwardingDevice.Filter}{Environment.NewLine}" +
+                $"Capture filter: {forwardingFilter}{Environment.NewLine}" +
                 $"Native Npcap send queue available: {SendQueue.IsHardwareAccelerated}{Environment.NewLine}" +
                 $"Send batch threshold: {ForwardingBatchPolicy.FlushAtBytes} bytes; " +
                 $"maximum batch age: {ForwardingBatchPolicy.MaximumQueueAge.TotalMilliseconds:0.##} ms.");
