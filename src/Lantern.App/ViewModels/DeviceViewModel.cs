@@ -142,21 +142,21 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         private set => SetField(ref totalRate, value);
     }
 
-    /// <summary>Download cap displayed in decimal MB/s. Zero means unlimited.</summary>
-    public double DownloadLimitMegabytesPerSecond
+    /// <summary>Download cap displayed in decimal Mbps. Zero means unlimited.</summary>
+    public double DownloadLimitMegabitsPerSecond
     {
         get => downloadLimit / 1_000D;
-        set => DownloadLimit = ToKiloBytesPerSecond(value);
+        set => DownloadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, downloadLimit);
     }
 
-    /// <summary>Upload cap displayed in decimal MB/s. Zero means unlimited.</summary>
-    public double UploadLimitMegabytesPerSecond
+    /// <summary>Upload cap displayed in decimal Mbps. Zero means unlimited.</summary>
+    public double UploadLimitMegabitsPerSecond
     {
         get => uploadLimit / 1_000D;
-        set => UploadLimit = ToKiloBytesPerSecond(value);
+        set => UploadLimit = Lantern.Core.Control.SpeedLimitDisplay.FromDisplayValue(value, uploadLimit);
     }
 
-    /// <summary>Current download cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
+    /// <summary>Current download cap in Mbps.</summary>
     public double DownloadLimitDisplayValue
     {
         get => Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(downloadLimit);
@@ -165,7 +165,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
 
     public string DownloadLimitUnit => Lantern.Core.Control.SpeedLimitDisplay.GetUnit(downloadLimit);
 
-    /// <summary>Current upload cap, shown as KB/s below 1 MB/s and MB/s at or above it.</summary>
+    /// <summary>Current upload cap in Mbps.</summary>
     public double UploadLimitDisplayValue
     {
         get => Lantern.Core.Control.SpeedLimitDisplay.ToDisplayValue(uploadLimit);
@@ -187,7 +187,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             if (SetField(ref downloadLimit, Math.Max(0, value)))
             {
-                OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
+                OnPropertyChanged(nameof(DownloadLimitMegabitsPerSecond));
                 OnPropertyChanged(nameof(DownloadLimitDisplayValue));
                 OnPropertyChanged(nameof(DownloadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
@@ -204,7 +204,7 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         {
             if (SetField(ref uploadLimit, Math.Max(0, value)))
             {
-                OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
+                OnPropertyChanged(nameof(UploadLimitMegabitsPerSecond));
                 OnPropertyChanged(nameof(UploadLimitDisplayValue));
                 OnPropertyChanged(nameof(UploadLimitUnit));
                 OnPropertyChanged(nameof(HasActiveRule));
@@ -313,8 +313,8 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         pauseInternet = !isProtectedDevice && (preferences?.PauseInternet ?? false);
         OnPropertyChanged(nameof(DownloadLimit));
         OnPropertyChanged(nameof(UploadLimit));
-        OnPropertyChanged(nameof(DownloadLimitMegabytesPerSecond));
-        OnPropertyChanged(nameof(UploadLimitMegabytesPerSecond));
+        OnPropertyChanged(nameof(DownloadLimitMegabitsPerSecond));
+        OnPropertyChanged(nameof(UploadLimitMegabitsPerSecond));
         OnPropertyChanged(nameof(DownloadLimitDisplayValue));
         OnPropertyChanged(nameof(DownloadLimitUnit));
         OnPropertyChanged(nameof(UploadLimitDisplayValue));
@@ -413,20 +413,6 @@ public sealed class DeviceViewModel : INotifyPropertyChanged
         _ => $"{bytes} B",
     };
 
-    private static int ToKiloBytesPerSecond(double megabytesPerSecond)
-    {
-        if (!double.IsFinite(megabytesPerSecond) || megabytesPerSecond <= 0)
-        {
-            return 0;
-        }
-
-        var kiloBytesPerSecond = Math.Round(
-            megabytesPerSecond * 1_000D,
-            MidpointRounding.AwayFromZero);
-        return kiloBytesPerSecond >= int.MaxValue
-            ? int.MaxValue
-            : (int)kiloBytesPerSecond;
-    }
 
     private static string FormatMac(string value) =>
         string.Join(":", Enumerable.Range(0, 6).Select(index => value.Substring(index * 2, 2)));
