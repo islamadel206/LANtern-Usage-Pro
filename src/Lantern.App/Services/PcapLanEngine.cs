@@ -316,12 +316,12 @@ public sealed class PcapLanEngine : IAsyncDisposable
                     activeProfile,
                     neighbor.Address,
                     cancellationToken);
-                SendArpPacket(
+                requestedRealMappings |= TrySendDiscoveryArpPacket(
                     EthernetFrameCodec.BuildArpRequest(
                         activeProfile.LocalMac,
                         activeProfile.LocalAddress,
-                        neighbor.Address));
-                requestedRealMappings = true;
+                        neighbor.Address),
+                    $"refresh mapping for {neighbor.Address}");
                 continue;
             }
 
@@ -361,13 +361,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
         // milliseconds without scanning the rest of the subnet.
         foreach (var hint in hints.Where(hint => hint.LastKnownIp is not null))
         {
-            SendArpPacket(
-                EthernetFrameCodec.BuildUnicastArpRequest(
-                    activeProfile.LocalMac,
-                    activeProfile.LocalAddress,
-                    hint.MacAddress,
-                    hint.LastKnownIp!));
-            probesSent++;
+            if (TrySendDiscoveryArpPacket(
+                    EthernetFrameCodec.BuildUnicastArpRequest(
+                        activeProfile.LocalMac,
+                        activeProfile.LocalAddress,
+                        hint.MacAddress,
+                        hint.LastKnownIp!),
+                    $"probe remembered device {hint.LastKnownIp}"))
+            {
+                probesSent++;
+            }
         }
 
         if (hints.Any(hint => hint.LastKnownIp is not null))
@@ -383,12 +386,15 @@ public sealed class PcapLanEngine : IAsyncDisposable
             if (!address.Equals(activeProfile.GatewayAddress))
             {
                 // Keep ordinary broadcast discovery for wired clients.
-                SendArpPacket(
-                    EthernetFrameCodec.BuildArpRequest(
-                        activeProfile.LocalMac,
-                        activeProfile.LocalAddress,
-                        address));
-                probesSent++;
+                if (TrySendDiscoveryArpPacket(
+                        EthernetFrameCodec.BuildArpRequest(
+                            activeProfile.LocalMac,
+                            activeProfile.LocalAddress,
+                            address),
+                        $"broadcast discovery probe for {address}"))
+                {
+                    probesSent++;
+                }
 
                 // Some inexpensive access points suppress broadcast ARP from
                 // Ethernet to Wi-Fi. Addressing the request directly to a
@@ -403,13 +409,16 @@ public sealed class PcapLanEngine : IAsyncDisposable
                         continue;
                     }
 
-                    SendArpPacket(
-                        EthernetFrameCodec.BuildUnicastArpRequest(
-                            activeProfile.LocalMac,
-                            activeProfile.LocalAddress,
-                            hint.MacAddress,
-                            address));
-                    probesSent++;
+                    if (TrySendDiscoveryArpPacket(
+                            EthernetFrameCodec.BuildUnicastArpRequest(
+                                activeProfile.LocalMac,
+                                activeProfile.LocalAddress,
+                                hint.MacAddress,
+                                address),
+                            $"unicast discovery probe for {address}"))
+                    {
+                        probesSent++;
+                    }
                 }
             }
 
@@ -1199,12 +1208,13 @@ public sealed class PcapLanEngine : IAsyncDisposable
     {
         foreach (var client in clientMappings.Mappings)
         {
-            SendArpPacket(
+            _ = TrySendDiscoveryArpPacket(
                 EthernetFrameCodec.BuildUnicastArpRequest(
                     activeProfile.LocalMac,
                     activeProfile.LocalAddress,
                     client.Value,
-                    client.Key));
+                    client.Key),
+                $"refresh known client {client.Key}");
         }
     }
 
@@ -1521,6 +1531,24 @@ public sealed class PcapLanEngine : IAsyncDisposable
             {
                 EngineDiagnostics.Write("Could not answer one gateway ARP request", exception);
             }
+        }
+    }
+
+    private bool TrySendDiscoveryArpPacket(byte[] bytes, string purpose)
+    {
+        try
+        {
+            SendArpPacket(bytes);
+            return true;
+        }
+        catch (Exception exception) when (
+            exception is not OutOfMemoryException &&
+            exception is not AccessViolationException)
+        {
+            EngineDiagnostics.Write(
+                "A non-critical ARP discovery send failed; continuing device discovery",
+                new InvalidOperationException(purpose, exception));
+            return false;
         }
     }
 
