@@ -2159,7 +2159,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Margin="0,0,6,0" Padding="12,10" CornerRadius="9" Background="{StaticResource SurfaceRaised}" BorderBrush="{StaticResource Border}" BorderThickness="1">
                                 <StackPanel>
-                                    <TextBlock Text="TODAY, ALL DEVICES" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="UsageTodayTotalLabel" Text="TODAY, TRACKED DEVICES" Foreground="{StaticResource SecondaryText}" FontSize="10" FontWeight="SemiBold" />
                                     <TextBlock x:Name="UsageTodayTotalText" Margin="0,5,0,0" Text="0 B" FontSize="22" FontWeight="Bold" />
                                 </StackPanel>
                             </Border>
