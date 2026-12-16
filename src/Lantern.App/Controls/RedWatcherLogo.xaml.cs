@@ -2,9 +2,9 @@ using System.Windows.Controls;
 
 namespace Lantern.App.Controls;
 
-public partial class RedWatcherLogo : UserControl
+public partial class SentryLanLogo : UserControl
 {
-    public RedWatcherLogo()
+    public SentryLanLogo()
     {
         InitializeComponent();
     }
