@@ -19,8 +19,19 @@ public static class EngineDiagnostics
 
     public static void Write(string source, Exception exception)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
         ArgumentNullException.ThrowIfNull(exception);
+        Append(source, exception.ToString());
+    }
+
+    public static void WriteMessage(string source, string message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        Append(source, message);
+    }
+
+    private static void Append(string source, string details)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
 
         try
         {
@@ -46,7 +57,7 @@ public static class EngineDiagnostics
                     .Append(DateTimeOffset.Now.ToString("O"))
                     .Append(" | ")
                     .AppendLine(source)
-                    .AppendLine(exception.ToString())
+                    .AppendLine(details)
                     .ToString();
                 File.AppendAllText(path, entry);
             }
