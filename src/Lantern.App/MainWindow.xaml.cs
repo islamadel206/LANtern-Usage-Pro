@@ -60,6 +60,12 @@ public partial class MainWindow : Window
     private bool operationInProgress;
     private bool closingInProgress;
     private bool closeAfterStop;
+    private bool exitRequested;
+    private bool isMinimizedToTray;
+    private bool trayIconUnavailable;
+    private WindowState stateBeforeTray = WindowState.Normal;
+    private System.Windows.Forms.NotifyIcon? trayIcon;
+    private System.Drawing.Icon? trayIconImage;
     private bool settingsDirty;
 
     public string VersionText =>
@@ -91,6 +97,7 @@ public partial class MainWindow : Window
             Dispatcher);
         Loaded += MainWindow_OnLoaded;
         Closing += MainWindow_OnClosing;
+        Closed += MainWindow_OnClosed;
 
         var view = CollectionViewSource.GetDefaultView(Devices);
         view.SortDescriptions.Add(
@@ -219,6 +226,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_OnLoaded(object sender, RoutedEventArgs eventArgs)
     {
+        InitializeTrayIcon();
         settings = await settingsStore.LoadAsync();
         LoadDomainRulesFromSettings();
         await InitializeUsageAsync();
@@ -1573,6 +1581,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!exitRequested)
+        {
+            eventArgs.Cancel = true;
+            MinimizeToTray();
+            return;
+        }
+
         if (Keyboard.FocusedElement is TextBox editor)
         {
             editor.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
@@ -1765,7 +1780,117 @@ public partial class MainWindow : Window
 
     private void CloseWindowButton_OnClick(object sender, RoutedEventArgs eventArgs)
     {
+        MinimizeToTray();
+    }
+
+    private void InitializeTrayIcon()
+    {
+        if (trayIcon is not null || trayIconUnavailable)
+        {
+            return;
+        }
+
+        try
+        {
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "RedWatcher.ico");
+            trayIconImage = File.Exists(iconPath)
+                ? new System.Drawing.Icon(iconPath)
+                : (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+
+            var contextMenu = new System.Windows.Forms.ContextMenuStrip();
+            var openItem = new System.Windows.Forms.ToolStripMenuItem("Open LANtern Control");
+            openItem.Click += (_, _) =>
+                Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+            var exitItem = new System.Windows.Forms.ToolStripMenuItem("Exit");
+            exitItem.Click += (_, _) =>
+                Dispatcher.BeginInvoke(new Action(ExitFromTray));
+            contextMenu.Items.Add(openItem);
+            contextMenu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            contextMenu.Items.Add(exitItem);
+
+            trayIcon = new System.Windows.Forms.NotifyIcon
+            {
+                Icon = trayIconImage,
+                Text = "LANtern Control - Running in background",
+                ContextMenuStrip = contextMenu,
+                Visible = true,
+            };
+            trayIcon.MouseClick += (_, mouseEventArgs) =>
+            {
+                if (mouseEventArgs.Button == System.Windows.Forms.MouseButtons.Left)
+                {
+                    Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+                }
+            };
+            trayIcon.DoubleClick += (_, _) =>
+                Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+        }
+        catch (Exception exception)
+        {
+            trayIcon?.Dispose();
+            trayIcon = null;
+            trayIconImage?.Dispose();
+            trayIconImage = null;
+            trayIconUnavailable = true;
+            DetailStatusText.Text = $"System tray icon is unavailable: {exception.Message}";
+        }
+    }
+
+    private void MinimizeToTray()
+    {
+        if (IsLoaded)
+        {
+            InitializeTrayIcon();
+            if (trayIcon is null)
+            {
+                // Keep a normal taskbar entry if Windows could not create the tray icon.
+                ShowInTaskbar = true;
+                WindowState = WindowState.Minimized;
+                return;
+            }
+        }
+
+        stateBeforeTray = WindowState == WindowState.Minimized
+            ? WindowState.Normal
+            : WindowState;
+        isMinimizedToTray = true;
+        ShowInTaskbar = false;
+        WindowState = WindowState.Minimized;
+        Hide();
+    }
+
+    private void RestoreFromTray()
+    {
+        isMinimizedToTray = false;
+        ShowInTaskbar = true;
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        WindowState = stateBeforeTray;
+        Activate();
+        Focus();
+    }
+
+    private void ExitFromTray()
+    {
+        exitRequested = true;
+        RestoreFromTray();
         Close();
+    }
+
+    private void MainWindow_OnClosed(object? sender, EventArgs eventArgs)
+    {
+        if (trayIcon is not null)
+        {
+            trayIcon.Visible = false;
+            trayIcon.Dispose();
+            trayIcon = null;
+        }
+
+        trayIconImage?.Dispose();
+        trayIconImage = null;
     }
 
     private void NavigationButton_OnClick(object sender, RoutedEventArgs eventArgs)
@@ -1797,9 +1922,7 @@ public partial class MainWindow : Window
         AdapterStrip.Visibility = overviewVisibility;
         MetricsPanel.Visibility = overviewVisibility;
         ActivitySection.Visibility = overviewVisibility;
-        DeviceSection.Visibility = target == DeviceSection
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        DeviceSection.Visibility = overviewVisibility;
         WebsiteActivitySection.Visibility = target == WebsiteActivitySection
             ? Visibility.Visible
             : Visibility.Collapsed;
