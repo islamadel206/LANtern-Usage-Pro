@@ -119,6 +119,7 @@ public sealed class DeviceViewModelTests
                         "DomainRulesList",
                         "DomainRulesEmptyState",
                         "TrackAllDeviceUsageCheckBox",
+                        "UsageTodayTotalLabel",
                         "ChartDeviceSummaryText",
                         "DeviceSection",
                         "DeviceSearchBox",
